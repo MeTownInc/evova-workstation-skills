@@ -1,0 +1,58 @@
+---
+name: evova-pc-plugin
+description: Create, update or review an evova-pc plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers, validators, compatibility probes, renderer integration, localizations and installation sources.
+---
+
+# evova-pc 플러그인 작성
+
+대상 앱 버전과 기존 패키지의 manifest, 예제 및 SDK를 먼저 확인합니다. 새 패키지는 비공개 앱 소스를 참조하지 않고 독립 폴더에서 작성합니다. 앱에서 제공하지 않는 SDK 배포 주소나 버전을 추측하지 않습니다.
+
+## 패키지와 실행 환경
+
+플러그인 루트에 `plugin.yaml`을 둡니다. ID는 소문자 영숫자와 하이픈으로 구성하고 처음과 끝은 영숫자로 둡니다. 아래는 Python 노드를 제공하는 경우의 시작점입니다.
+
+```yaml
+plugin:
+  id: sample-cloud
+  version: 0.1.0
+  name: name
+  description: description
+  license: MIT
+permissions: [python, nodes]
+runtime:
+  kind: python
+  python: '3.11'
+  lockfile: uv.lock
+  entry: sample_cloud.worker:plugin
+```
+
+- 예시 라이선스는 실제 배포 조건으로 교체합니다. 코드와 모델, 사용자가 별도로 받을 도구의 조건을 각각 확인합니다. 비공개 데이터와 인증 정보는 포함하지 않습니다.
+- Python 의존성은 패키지의 `pyproject.toml`과 `uv.lock`으로 관리합니다. SDK는 앱이 워커에 제공합니다. `.venv`, 개발 캐시, 학습 데이터와 모델 가중치를 배포 파일에서 제외합니다.
+- 모듈을 가져올 때는 등록만 합니다. 대용량 라이브러리 로딩과 GPU 초기화는 실제로 필요한 함수에서 처리합니다. 제어 통신은 SDK에 맡깁니다. 별도 CLI를 실행한다면 취소 시 자식도 정리합니다.
+- OS와 GPU 요구 조건은 `requirements`에 선언합니다. 실제 실행 검사가 필요한 패키지는 `requirements.diagnostic: true`와 `@plugin.compatibility`를 사용합니다. 인자 없는 함수가 제한 시간 안에 참을 반환해야 합니다. 진단은 사용자가 동의한 뒤 실행되므로 설치나 다운로드를 몰래 수행하지 않습니다.
+
+## 그래프와 데이터
+
+1. `nodes/*.yaml`에서 노드 ID, 정수 버전, `runtime: python`, `entry`, 포트와 파라미터를 선언합니다. `entry`와 Python의 `@plugin.node(...)`에 같은 이름을 씁니다. 포트와 기본 입력 위젯은 정적 선언으로 결정됩니다.
+2. `from evova_pc_plugin_sdk import Plugin`과 `plugin = Plugin()`으로 등록합니다. 실행 함수에서 `ctx.input_path(port)`, `ctx.output_path(port)`, `ctx.param(name)`을 사용합니다. 호스트가 지정한 출력 폴더 안에서만 결과를 만들고 긴 반복 중 `ctx.cancelled`를 확인합니다.
+3. 기존 타입으로 계약을 표현할 수 있으면 해당 ID를 사용합니다. 다른 패키지 타입도 참조할 수 있습니다. 새 타입은 자신의 ID 아래에 정의하고 외부 공급자는 `plugin.depends`로 선언합니다.
+4. 사용자에게 보여 줄 이름과 설명, 매개변수와 오류는 번역 키로 둡니다. `locales/ko.json`과 `locales/en.json`은 플러그인 ID를 최상위 키로 둡니다. 예를 들어 노드의 `label: sample-cloud.nodes.convert.label`은 해당 ID 아래의 `nodes.convert.label`을 참조합니다. 앱이 관리하는 `plugins.catalog` 접두어를 중복해서 넣지 않습니다.
+
+타입의 내부 형식까지 검사한다면 `types/*.yaml`의 `validator: plugin:summary`와 같은 이름을 등록합니다. 해당 패키지 권한에 `types`와 `validators`를 포함합니다. 아래 코드는 빈 파일을 거부하는 계약의 예입니다.
+
+```python
+@plugin.validator("summary")
+def check_summary(ctx):
+    if ctx.path.stat().st_size == 0:
+        return ctx.invalid("sample-cloud.empty_summary")
+    return ctx.valid()
+```
+
+일반 검사는 새로운 출력과 캐시 재사용 때 수행하므로 비용을 제한합니다. 전체 레코드를 읽는 작업은 같은 이름의 `@plugin.validator("summary", deep=True)`에 분리합니다. 잘못된 내용과 실행 환경의 오류를 구별합니다. 검증기는 출력 파일을 수정하지 않습니다.
+
+## 설치와 전달
+
+- Slang 렌더러만 제공하는 패키지는 `renderer`에 인터페이스와 셰이더 경로, 진입점, 속성 및 파라미터를 선언하고 `shaders` 권한을 검토합니다. 대상 앱과 맞는 렌더러 예제가 있어야 세부 인터페이스를 확정할 수 있습니다.
+- 로컬 폴더는 `dir+file:./sample-cloud`, 아카이브는 `archive+file:./sample-cloud.zip`, Git은 `git+https://example.org/team/cloud.git@v1#plugins/sample-cloud`처럼 지정합니다. ZIP 또는 TAR 안의 상대 경로, manifest 위치와 링크를 확인합니다.
+- 새로 배포할 때는 버전을 올립니다. 같은 버전이라도 코드가 바뀌면 해시가 달라져 다시 승인이 필요합니다. 자동 확인이 필요 없으면 업데이트 선언은 생략합니다.
+- 패키지를 전달할 때는 설치 주소, 필요한 환경과 권한, 실행 예시, 검증한 앱 버전과 남은 제한을 기록합니다. 테스트할 수 있으면 새 환경의 등록, 취소, 잘못된 출력, 캐시 재사용과 사용자 요청 정밀 검사를 구분해 확인합니다.

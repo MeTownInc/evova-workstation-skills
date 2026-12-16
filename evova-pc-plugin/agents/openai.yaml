@@ -1,0 +1,4 @@
+interface:
+  display_name: "evova-pc 플러그인"
+  short_description: "evova-pc 그래프 노드, 타입과 Python 검증기 패키지 작성"
+  default_prompt: "Use $evova-pc-plugin to create or review a standalone evova-pc plugin package."
