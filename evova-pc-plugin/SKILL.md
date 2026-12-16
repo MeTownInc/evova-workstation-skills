@@ -1,6 +1,6 @@
 ---
 name: evova-pc-plugin
-description: Create, update or review an evova-pc plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers, validators, compatibility probes, renderer integration, localizations and installation sources.
+description: Create, update or review an evova-pc plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers, document editors, parameter migrations, validators, compatibility probes, renderer integration, localizations and installation sources.
 ---
 
 # evova-pc 플러그인 작성
@@ -70,3 +70,5 @@ def check_summary(ctx):
 - 패키지를 전달할 때는 설치 주소, 필요한 환경과 권한, 실행 예시, 검증한 앱 버전과 남은 제한을 기록합니다. 테스트할 수 있으면 새 환경의 등록, 취소, 잘못된 출력, 캐시 재사용과 사용자 요청 정밀 검사를 구분해 확인합니다.
 
 새 패키지를 만들 때는 [노드·타입·검사 예제와 배포 절차](references/package.md)를 참고합니다. 렌더링과 진행 화면의 경계도 같은 문서에서 확인할 수 있습니다.
+
+프로젝트 문서 편집기를 만들거나 기존 노드의 파라미터 이름을 바꾸려면 [편집기와 이관 예제](references/editor.md)를 확인합니다. 대상 앱이 이 기능을 지원하는지 확인하고, 설치 전 사용자가 실행 코드와 권한을 검토할 수 있게 설명합니다.
