@@ -56,3 +56,5 @@ def check_summary(ctx):
 - 로컬 폴더는 `dir+file:./sample-cloud`, 아카이브는 `archive+file:./sample-cloud.zip`, Git은 `git+https://example.org/team/cloud.git@v1#plugins/sample-cloud`처럼 지정합니다. ZIP 또는 TAR 안의 상대 경로, manifest 위치와 링크를 확인합니다.
 - 새로 배포할 때는 버전을 올립니다. 같은 버전이라도 코드가 바뀌면 해시가 달라져 다시 승인이 필요합니다. 자동 확인이 필요 없으면 업데이트 선언은 생략합니다.
 - 패키지를 전달할 때는 설치 주소, 필요한 환경과 권한, 실행 예시, 검증한 앱 버전과 남은 제한을 기록합니다. 테스트할 수 있으면 새 환경의 등록, 취소, 잘못된 출력, 캐시 재사용과 사용자 요청 정밀 검사를 구분해 확인합니다.
+
+새 패키지를 만들 때는 [노드·타입·검사 예제와 배포 절차](references/package.md)를 참고합니다. 렌더링과 진행 화면의 경계도 같은 문서에서 확인할 수 있습니다.
