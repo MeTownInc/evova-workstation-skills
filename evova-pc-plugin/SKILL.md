@@ -14,6 +14,7 @@ description: Create, update or review an evova-pc plugin package. Use for plugin
 ```yaml
 plugin:
   id: sample-cloud
+  api_version: 1
   version: 0.1.0
   name: name
   description: description
@@ -21,11 +22,14 @@ plugin:
 permissions: [python, nodes]
 runtime:
   kind: python
+  lifecycle: task
   python: '3.11'
   lockfile: uv.lock
   entry: sample_cloud.worker:plugin
 ```
 
+- `plugin.api_version`은 호스트 API 판입니다. 생략하면 1판으로 취급합니다. 패키지 배포 버전은 `plugin.version`에 따로 지정합니다.
+- 워커는 기본적으로 작업마다 종료합니다. 준비 비용이 큰 모델을 같은 프로젝트의 여러 노드 실행에서 재사용해야 하면 `runtime.lifecycle: session`을 지정합니다. 작업별 경로, 취소 상태나 입력은 전역 변수에 남기지 않습니다. 호스트가 어느 시점에든 워커를 다시 시작할 수 있게 작성합니다.
 - 예시 라이선스는 실제 배포 조건으로 교체합니다. 코드와 모델, 사용자가 별도로 받을 도구의 조건을 각각 확인합니다. 비공개 데이터와 인증 정보는 포함하지 않습니다.
 - Python 의존성은 패키지의 `pyproject.toml`과 `uv.lock`으로 관리합니다. SDK는 앱이 워커에 제공합니다. `.venv`, 개발 캐시, 학습 데이터와 모델 가중치를 배포 파일에서 제외합니다.
 - 모듈을 가져올 때는 등록만 합니다. 대용량 라이브러리 로딩과 GPU 초기화는 실제로 필요한 함수에서 처리합니다. 제어 통신은 SDK에 맡깁니다. 별도 CLI를 실행한다면 취소 시 자식도 정리합니다.
@@ -37,6 +41,14 @@ runtime:
 2. `from evova_pc_plugin_sdk import Plugin`과 `plugin = Plugin()`으로 등록합니다. 실행 함수에서 `ctx.input_path(port)`, `ctx.output_path(port)`, `ctx.param(name)`을 사용합니다. 호스트가 지정한 출력 폴더 안에서만 결과를 만들고 긴 반복 중 `ctx.cancelled`를 확인합니다.
 3. 기존 타입으로 계약을 표현할 수 있으면 해당 ID를 사용합니다. 다른 패키지 타입도 참조할 수 있습니다. 새 타입은 자신의 ID 아래에 정의하고 외부 공급자는 `plugin.depends`로 선언합니다.
 4. 사용자에게 보여 줄 이름과 설명, 매개변수와 오류는 번역 키로 둡니다. `locales/ko.json`과 `locales/en.json`은 플러그인 ID를 최상위 키로 둡니다. 예를 들어 노드의 `label: sample-cloud.nodes.convert.label`은 해당 ID 아래의 `nodes.convert.label`을 참조합니다. 앱이 관리하는 `plugins.catalog` 접두어를 중복해서 넣지 않습니다.
+
+특정 공급자의 버전 범위를 제한하려면 `plugin` 아래에 두 필드를 함께 작성합니다. 순환 의존과 선택된 버전의 불일치는 등록을 막습니다. 다른 플러그인의 함수를 직접 호출하지 않고 타입이 맞는 그래프 포트를 연결합니다.
+
+```yaml
+depends: [cloud-tools]
+dependency_versions:
+  cloud-tools: '>=1.2, <2'
+```
 
 타입의 내부 형식까지 검사한다면 `types/*.yaml`의 `validator: plugin:summary`와 같은 이름을 등록합니다. 해당 패키지 권한에 `types`와 `validators`를 포함합니다. 아래 코드는 빈 파일을 거부하는 계약의 예입니다.
 
