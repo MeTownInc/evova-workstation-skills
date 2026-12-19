@@ -43,7 +43,36 @@ def plan(ui: Editor) -> None:
 
 호스트가 입력과 저장, 실행 취소를 처리합니다. 평면 JSON 값은 `ui.values`로 읽습니다. 한 번에 위젯 128개까지 구성할 수 있습니다. 각 요청은 새 워커에서 처리되므로 이전 요청의 전역 변수에 의존하지 않습니다. 버튼 요청에서만 `ui.set`으로 값 변경을 제안합니다. 문서가 그 사이 바뀌면 응답을 적용하지 않습니다.
 
-프로젝트 안에서 새 문서를 만들고 입력한 뒤 저장합니다. 다시 연 뒤 지우기 버튼을 누르고 실행 취소 한 번으로 두 값이 복원되는지 확인합니다. 공급자 없이 프로젝트를 열어도 문서가 유지되는지 확인합니다.
+### 추가 메뉴 항목
+
+사용자는 콘텐츠 패널을 우클릭해 "추가" 메뉴에서 문서를 만듭니다. 앱은 편집기마다 항목을 자동으로 만들지 않으므로, 편집기를 둔 플러그인은 항목을 선언해야 사용자가 문서를 만들 수 있습니다. 권한 목록에 `create_items`를 더하고 `create/plan.yaml`을 둡니다. 다른 패턴을 쓰려면 manifest 최상위에 `create: [menus/*.yaml]`처럼 적습니다.
+
+```yaml
+id: sample-cloud.plan           # <플러그인 id>.<이름>
+label: sample-cloud.plan_title  # locales의 전체 키
+icon: file                      # 선택, 앱 내장 아이콘 이름
+create:
+  document: plugin
+  editor: plan                  # 같은 플러그인의 편집기 id
+  default_name: New Plan        # 확장자를 뺀 파일 이름, 번역하지 않음
+```
+
+- 항목을 누르면 이름을 묻지 않고 우클릭한 폴더에 `New Plan.plan.json`을 바로 만들고 엽니다. 같은 이름이 있으면 `New Plan 1`, `New Plan 2`처럼 번호를 붙입니다. 사용자는 이동 명령으로 이름을 바꿉니다.
+- `default_name`은 1~64자의 파일 이름이어야 합니다. 앞뒤 공백, 끝의 점, `/ \ : * ? " < > |`와 제어 문자는 받지 않습니다.
+- 앱 내장 폴더와 파일 항목 아래, 구분선 뒤에 놓입니다. 씬은 `order` 10, 그래프는 20이고 적지 않으면 0이라 맨 앞에 옵니다. 뒤에 두려면 `order: 100`처럼 적습니다.
+- 여러 항목을 묶으려면 `create` 대신 `items`를 둡니다. 하위 항목의 `id`는 그 메뉴 안에서만 겹치지 않으면 되고, `order`는 맨 위 항목에만 씁니다. 하위 메뉴는 3단계, 메뉴 하나에 32개까지입니다.
+
+```yaml
+id: sample-cloud.templates
+label: sample-cloud.templates
+items:
+  - {id: plan, label: sample-cloud.plan_title, create: {document: plugin, editor: plan, default_name: New Plan}}
+  - {id: scene, label: sample-cloud.scene, create: {document: scene, default_name: Survey Scene}}
+```
+
+- 편집기를 쓸 수 없으면(플러그인이 꺼짐, 권한 승인 전, Python 환경 준비 전) 그 항목은 보이지 않고, 보일 항목이 없는 하위 메뉴도 숨깁니다. 앱은 `label` 키가 기준 언어 파일에 없거나 `editor`가 `editors`에 없으면 플러그인을 등록하지 않습니다.
+
+프로젝트 안에서 추가 메뉴로 새 문서를 만들고 입력한 뒤 저장합니다. 다시 연 뒤 지우기 버튼을 누르고 실행 취소 한 번으로 두 값이 복원되는지 확인합니다. 공급자 없이 프로젝트를 열어도 문서가 유지되는지 확인합니다.
 
 ## 기존 노드의 파라미터 이름 변경
 
