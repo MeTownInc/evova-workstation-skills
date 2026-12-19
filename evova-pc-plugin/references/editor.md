@@ -72,6 +72,19 @@ items:
 
 - 편집기를 쓸 수 없으면(플러그인이 꺼짐, 권한 승인 전, Python 환경 준비 전) 그 항목은 보이지 않고, 보일 항목이 없는 하위 메뉴도 숨깁니다. 앱은 `label` 키가 기준 언어 파일에 없거나 `editor`가 `editors`에 없으면 플러그인을 등록하지 않습니다.
 
+씬 문서의 씬 트리에도 우클릭 "추가" 메뉴가 있습니다. 같은 `create/*.yaml`에 맨 위 항목의 `menu: scene`을 적으면 그 메뉴에 들어가고, 항목은 `create` 대신 `scene` 동작을 가집니다. 씬 편집은 앱의 명령이라 동작은 앱이 정한 것만 고를 수 있습니다: `import`(파일 가져오기 창), `group`(그룹), `light`(라이트, `light: directional | point | ambient`), `camera_path`(카메라 경로), `usd_reference`(USD 참조 창). 새 노드는 사용자가 고른 그룹 아래에 들어갑니다. 같은 `create_items` 권한을 씁니다.
+
+```yaml
+id: sample-cloud.lights
+menu: scene                     # 맨 위 항목에만 적음, 없으면 콘텐츠 메뉴
+label: sample-cloud.lights
+items:
+  - {id: sun, label: sample-cloud.sun, scene: {action: light, light: directional}}
+  - {id: fill, label: sample-cloud.fill, scene: {action: light, light: ambient}}
+```
+
+- 콘텐츠 메뉴 항목에 `scene`을 쓰거나 씬 메뉴 항목에 `create`를 쓰면, 또는 `light` 동작에 종류가 없으면 앱이 플러그인을 등록하지 않습니다.
+
 프로젝트 안에서 추가 메뉴로 새 문서를 만들고 입력한 뒤 저장합니다. 다시 연 뒤 지우기 버튼을 누르고 실행 취소 한 번으로 두 값이 복원되는지 확인합니다. 공급자 없이 프로젝트를 열어도 문서가 유지되는지 확인합니다.
 
 ## 기존 노드의 파라미터 이름 변경
