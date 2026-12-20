@@ -1,6 +1,6 @@
 ---
 name: evova-pc-plugin
-description: Create, update or review an evova-pc plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers, document editors and their Add menu items, status line items, parameter migrations, validators, compatibility probes, renderer integration, localizations and installation sources.
+description: Create, update or review an evova-pc plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers, document editors and their Add menu items, status line items, file type icons and file views, parameter migrations, validators, compatibility probes, renderer integration, localizations and installation sources.
 ---
 
 # evova-pc 플러그인 작성
@@ -95,3 +95,5 @@ def check_summary(ctx):
 콘텐츠 패널의 우클릭 "추가" 메뉴에 문서 만들기 항목이나 하위 메뉴를 넣으려면 같은 문서의 "추가 메뉴 항목"을 확인합니다. `create/*.yaml`에 선언하고 `create_items` 권한이 필요하며, 앱은 이름을 묻지 않고 기본 이름으로 바로 만듭니다. 씬 트리의 우클릭 "추가" 메뉴에는 `menu: scene`으로 앱의 씬 동작(가져오기, 그룹, 라이트, 카메라 경로, USD 참조)을 부르는 항목을 넣습니다.
 
 앱 아래 상태 표시줄에 플러그인의 상태를 보이려면 [상태 표시줄 항목 예제](references/status-item.md)를 확인합니다. 갱신 함수는 `@plugin.status_item`으로 등록만 하고, 앱이 정한 간격과 사용자 동작에 따라 부릅니다. `python`과 `status_items` 권한이 모두 필요합니다.
+
+탐색기의 파일·폴더 아이콘이나 파일을 여는 화면을 정하려면 [파일 형식 등록 예제](references/file-types.md)를 확인합니다. `files`에 이름 패턴 규칙을 선언하고 `files` 권한(여는 화면은 `file_views` 권한도)이 필요하며, 다른 플러그인과 같은 패턴이면 사용자가 앱 설정에서 고릅니다.

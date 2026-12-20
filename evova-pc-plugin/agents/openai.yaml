@@ -1,4 +1,4 @@
 interface:
   display_name: 'evova-pc 플러그인'
-  short_description: 'evova-pc 플러그인 패키지 작성: 그래프 노드와 타입, Python 노드와 검증기, 렌더 뷰, 편집기와 추가 메뉴 항목, 상태 표시줄 항목, 이관, 설치'
+  short_description: 'evova-pc 플러그인 패키지 작성: 그래프 노드와 타입, Python 노드와 검증기, 렌더 뷰, 편집기와 추가 메뉴 항목, 상태 표시줄 항목, 파일 형식 아이콘과 파일 화면, 이관, 설치'
   default_prompt: 'Use $evova-pc-plugin to create or review a standalone evova-pc plugin package.'
