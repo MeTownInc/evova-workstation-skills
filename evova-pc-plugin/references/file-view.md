@@ -30,7 +30,7 @@ file_views:
 ## 실행 환경
 
 - 앱은 화면을 탭 안의 격리된 iframe(`sandbox="allow-scripts"`)으로 띄웁니다. 화면에는 고유 출처가 없어 앱의 DOM, Node, 쿠키, `localStorage`에 닿지 못합니다.
-- 화면의 파일은 `evova-plugin://<플러그인 id>/<경로>`로 불러옵니다. 상대 경로(`viewer.js`, `../locales/ko.json`)를 쓰면 됩니다.
+- 화면의 파일은 `evova-plugin://<플러그인 id>/<경로>`로 불러옵니다. 상대 경로(`viewer.js`, `../locales/ko.json`)를 쓰면 됩니다. 화면의 출처가 없으므로 `<script type="module">`과 `fetch`는 CORS 요청이 되고, 앱이 이를 허용합니다.
 - CSP가 플러그인 폴더의 파일만 허용합니다. 외부 CDN, 네트워크 요청, 인라인 `<script>`, 폼 전송, 다른 iframe은 동작하지 않습니다. 라이브러리는 플러그인 폴더에 넣습니다. 인라인 스타일과 `data:`, `blob:` 그림은 쓸 수 있고, wasm과 worker도 플러그인 폴더에서 불러올 수 있습니다.
 - 내줄 수 있는 파일 형식은 HTML, JS, CSS, JSON, SVG, PNG, JPEG, WebP, GIF, wasm, woff2입니다. 앱에 들어 있는 플러그인으로 배포할 때는 HTML, JS, CSS, SVG만 넣을 수 있습니다.
 - 고르지 않은 탭의 화면도 그대로 남아 있으므로 화면 상태를 따로 저장할 필요는 없습니다.
@@ -98,3 +98,5 @@ send({ type: 'ready' });
 - 화면의 글은 플러그인의 `locales/<언어>.json`을 화면이 `fetch`로 읽어 씁니다. `init.language`의 언어가 없으면 기준 언어(`ko`)를 씁니다.
 - 앱의 글꼴 파일은 화면에서 쓸 수 없습니다. `font-family: var(--font-family-ui, system-ui, sans-serif)`처럼 대체 글꼴을 함께 적습니다.
 - `theme` 메시지를 받기 전과 받지 못한 토큰에 대비해 CSS 변수에 기본값을 적습니다.
+- 해상도와 파일 크기처럼 짧은 정보 여럿을 한 줄에 보일 때는 가운뎃점(`·`) 같은 글자로 잇지 않고, 항목마다 요소를 두고 사이에 `--color-border` 색의 세로선을 긋습니다. 앱 화면과 같은 규칙입니다.
+- 화면을 끌어 옮기는 보기라면 그림 요소에 `pointer-events: none`을 주고 `dragstart`를 막습니다. 그러지 않으면 끌기가 브라우저의 이미지 끌어 놓기로 바뀌어 화면이 옮겨지지 않습니다.
