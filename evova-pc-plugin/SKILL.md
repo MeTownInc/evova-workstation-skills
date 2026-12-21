@@ -76,7 +76,8 @@ training_views:
   eval_split: {param: eval_every}   # 정수 파라미터, 또는 고정 간격 {every: 8}, 평가 사진이 없으면 생략
 ```
 
-- 자기 뷰를 쓰는 노드는 뷰에 `{kind: training_views}` 위젯을 두면 같은 목록이 채워지고, 뷰포트 위젯과 함께 비교 화면이 됩니다.
+- 자기 뷰를 쓰는 노드는 뷰에 `{kind: training_views}` 위젯을 두면 같은 목록이 채워집니다. 뷰포트 위젯이 함께 있으면 사진 카드를 고를 때 뷰포트가 그 사진의 시점으로 옮겨 가고, "비교" 단추가 렌더와 사진을 나란히 보는 비교 창을 엽니다. 비교 창의 렌더 칸은 그 뷰의 뷰포트라 카메라 조작이 그대로 됩니다.
+- 학습 노드가 아니어도 됩니다. 결과를 보이는 노드가 `colmap.Sparse` 선택 입력(`optional: true`)을 두고 `training_views.cameras`로 가리키면, 그 입력을 이었을 때만 목록이 채워집니다. 앱의 3DGS 결과 미리보기 노드(`core.preview_gaussians`)가 이 방식이며, 기본 뷰 `core.gaussians_preview`에도 `training_views` 위젯이 있습니다.
 - 반복마다 보내지 말고 구간 평균을 일정 간격으로 보냅니다. 예를 들어 전체 반복의 1/100마다와 마지막 반복에 보냅니다. "여기서 중단"을 지원하는 노드는 결과로 남긴 반복 이후에 잰 지표를 결과에 남기지 않습니다.
 
 타입의 내부 형식까지 검사한다면 `types/*.yaml`의 `validator: plugin:summary`와 같은 이름을 등록합니다. 해당 패키지 권한에 `types`와 `validators`를 포함합니다. 아래 코드는 빈 파일을 거부하는 계약의 예입니다.
