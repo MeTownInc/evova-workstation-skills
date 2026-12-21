@@ -67,6 +67,16 @@ params:
 
 - 미리보기 뷰(노드의 `preview_view`)에는 `view = ctx.view()`로 보냅니다. 진행은 `view.progress(위젯, 0~1)`, 수치 하나는 `view.metric(위젯, 값)`, 손실처럼 반복마다 쌓이는 값은 `view.plot(위젯, 반복, 값, series=...)`를 씁니다.
 - `ctx.metrics(반복, {이름: 값})`는 결과의 품질 지표(PSNR, SSIM 등)에만 씁니다. 호스트는 마지막으로 받은 값을 노드 결과의 지표로 기록하므로, 손실을 여기로 보내면 품질 지표를 덮어씁니다.
+- 3DGS 학습 노드는 학습에 쓴 사진을 선언하면 학습 미리보기 탭에서 사진마다 그 시점의 렌더와 실제 사진을 비교할 수 있습니다. 노드가 왜곡을 편 COLMAP 모델(`colmap.Sparse`)을 받고, 결과 PLY가 그 모델과 같은 월드 좌표이면 됩니다. 노드 YAML에 아래처럼 적고 `preview_view: core.train_preview`를 쓰면, 호스트가 노드를 시작할 때(캐시에서 올 때도) 사진 목록을 보내므로 코드는 필요 없습니다. 평가 사진은 이름 순서로 둔 사진 중 0번부터 그 간격의 사진이며, 학습기가 실제로 빼는 사진과 같은 규칙이어야 합니다.
+
+```yaml
+preview_view: core.train_preview
+training_views:
+  cameras: sparse                   # colmap.Sparse 입력 포트 이름
+  eval_split: {param: eval_every}   # 정수 파라미터, 또는 고정 간격 {every: 8}, 평가 사진이 없으면 생략
+```
+
+- 자기 뷰를 쓰는 노드는 뷰에 `{kind: training_views}` 위젯을 두면 같은 목록이 채워지고, 뷰포트 위젯과 함께 비교 화면이 됩니다.
 - 반복마다 보내지 말고 구간 평균을 일정 간격으로 보냅니다. 예를 들어 전체 반복의 1/100마다와 마지막 반복에 보냅니다. "여기서 중단"을 지원하는 노드는 결과로 남긴 반복 이후에 잰 지표를 결과에 남기지 않습니다.
 
 타입의 내부 형식까지 검사한다면 `types/*.yaml`의 `validator: plugin:summary`와 같은 이름을 등록합니다. 해당 패키지 권한에 `types`와 `validators`를 포함합니다. 아래 코드는 빈 파일을 거부하는 계약의 예입니다.
