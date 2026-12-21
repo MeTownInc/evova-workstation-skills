@@ -43,7 +43,9 @@ file_views:
 |---|---|---|
 | 화면 → 앱 | `{type: 'ready'}` | 스크립트를 읽은 뒤 한 번 보냅니다. |
 | 앱 → 화면 | `{type: 'init', file: {name, path, editable}, language, theme}` | `editable`은 `edits: true`이고 프로젝트가 읽기 전용이 아닐 때 참입니다. |
-| 앱 → 화면 | `{type: 'content', bytes}` | 파일 내용 `ArrayBuffer`이며, 파일이 없으면 `null`입니다. 쓰기, 실행 취소, 다시 실행 뒤에도 다시 옵니다. |
+| 앱 → 화면 | `{type: 'content', bytes}` | 파일 내용 `ArrayBuffer`이며, 파일이 없으면 `null`입니다. 쓰기, 실행 취소, 다시 실행 뒤에도 다시 옵니다. `content: bytes`(기본) 화면에만 옵니다. |
+| 앱 → 화면 | `{type: 'stream', url, size}` | `content: url` 화면에 `content` 대신 옵니다. `url`은 그 파일만 읽는 읽기 전용 주소이고 파일이 없으면 `null`, `size`는 바이트 수입니다. |
+| 앱 → 화면 | `{type: 'active', active}` | 탭이 보이는지입니다. 고르지 않은 탭도 화면이 남아 있으므로, 소리나 애니메이션은 `false`일 때 멈춥니다. |
 | 앱 → 화면 | `{type: 'theme', theme}` | `theme.vars`는 `--color-surface` 같은 CSS 사용자 속성의 지금 값입니다. |
 | 화면 → 앱 | `{type: 'write', id, bytes}` | 파일 전체를 새 내용으로 씁니다. `id`는 64자 이하 문자열입니다. |
 | 앱 → 화면 | `{type: 'written', id, ok}` | 쓰기 결과입니다. |
@@ -85,6 +87,41 @@ window.addEventListener('keydown', (event) => {
 
 send({ type: 'ready' });
 ```
+
+## 큰 파일과 동영상
+
+동영상처럼 커서 내용 전체를 메시지로 받을 수 없는 파일은 `content: url`로 선언합니다. 화면은 `stream` 메시지의 주소를 `<video>`나 `<audio>`의 `src`로 씁니다.
+
+```yaml
+file_views:
+  - id: player
+    label: views.player
+    entry: player/index.html
+    content: url
+```
+
+```js
+// player/player.js
+const video = document.querySelector('video');
+window.addEventListener('message', (event) => {
+  if (event.source !== window.parent || event.data?.evova !== 1) return;
+  const data = event.data;
+  if (data.type === 'stream') {
+    if (data.url === null) video.removeAttribute('src');
+    else video.src = data.url;
+  } else if (data.type === 'active' && !data.active) {
+    video.pause();
+  }
+});
+window.parent.postMessage({ evova: 1, type: 'ready' }, '*');
+```
+
+- 주소는 `evova-file://<토큰>/<파일 이름>` 모양이고, 그 탭이 연 파일 하나만 읽습니다. 주소의 파일 이름을 바꿔도 다른 파일을 읽을 수 없습니다.
+- 앱이 범위 요청(`Range`)에 206으로 답하므로 수 GB 파일도 처음부터 다 읽지 않고 탐색합니다. 쓰기 방법은 없고, `edits: true`와 함께 선언할 수 없습니다.
+- 탭을 닫거나, 이 파일이 실행 취소 등으로 바뀌거나, 앱 창을 새로 고치면 주소가 무효가 됩니다. 파일이 바뀌면 새 주소로 `stream`이 다시 오므로, 보던 위치를 기억했다가 이어 보입니다. 저장하지 않은 변경이 있으면 그 내용(저장 전 사본)을 읽고, 지운 파일이면 `url`이 `null`입니다.
+- 이 주소는 미디어 요소로만 읽을 수 있습니다. CSP가 `media-src`에만 허용하므로 `fetch`, `XMLHttpRequest`, `<img>`로는 읽지 못합니다. 파일 머리를 직접 해석해야 하는 화면은 `content: bytes`를 씁니다.
+- 재생할 수 있는 형식은 앱에 든 Chromium이 여는 것입니다. MP4, WebM, Matroska의 H.264, VP8, VP9, AV1은 재생되고, HEVC는 그 PC의 그래픽 드라이버가 하드웨어 디코딩을 지원할 때만 재생됩니다. `video` 요소의 `error` 이벤트로 재생하지 못한 것을 알리고, `loadedmetadata` 뒤 `videoWidth`가 0이면 소리만 나는 경우라 그것도 알립니다.
+- 앱에 들어 있는 video-viewer 플러그인이 이 방식을 씁니다.
 
 ## 쓰기와 실행 취소
 
