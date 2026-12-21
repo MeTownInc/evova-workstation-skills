@@ -94,6 +94,7 @@ def check_summary(ctx):
 ## 설치와 전달
 
 - Slang 렌더러만 제공하는 패키지는 `renderer`에 인터페이스와 셰이더 경로, 진입점, 속성 및 파라미터를 선언하고 `shaders` 권한을 검토합니다. 대상 앱과 맞는 렌더러 예제가 있어야 세부 인터페이스를 확정할 수 있습니다.
+  - 조명을 읽는 렌더러(인터페이스 3판의 `per_splat`, `per_pixel`)는 `shadeScene`이 돌려주는 색을 씁니다. 이 색에는 라이트 목록, 고른 주변광과 주변광에 붙은 HDR 환경 맵의 split-sum 조명이 모두 들어 있으므로, 환경 맵을 따로 읽지 않아도 됩니다. `lighting().environment`가 `ENVIRONMENT_CUBE`면 환경 맵이 켜진 것이고, 환경 맵 텍스처와 기울기는 셰이더가 직접 다루지 않습니다(재질 값에 대한 기울기만 흐릅니다).
 - 로컬 폴더는 `dir+file:./sample-cloud`, 아카이브는 `archive+file:./sample-cloud.zip`, Git은 `git+https://example.org/team/cloud.git@v1#plugins/sample-cloud`처럼 지정합니다. ZIP 또는 TAR 안의 상대 경로, manifest 위치와 링크를 확인합니다.
 - 패키지 맨 위에 `README.md`를 두면 플러그인 창의 개요 탭에 보입니다. 선택 사항이며, 앞 16KB만 허용한 Markdown 요소로 보입니다. 원본 저장소, 논문, 참고한 구현의 링크와 사용법은 여기에 적습니다. `plugin.homepage`는 플러그인 자체의 페이지에만 씁니다. 링크는 사용자의 기본 브라우저에서 열립니다.
 - `README.md`는 영어로 쓰고, 다른 언어는 `README.<언어>.md`(예: `README.ko.md`)로 같은 폴더에 둡니다. 앱은 지금 언어의 README를 보이고, 없으면 `README.md`를 보입니다. 언어별 README는 16개까지 읽습니다.
