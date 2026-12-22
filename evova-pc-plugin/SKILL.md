@@ -61,6 +61,17 @@ params:
   eval_every: {type: int, min: 0, max: 100, default: 0, omit_default_from_key: true, label: sample-cloud.eval_every}
 ```
 
+- 고른 값에 따라 쓰는 파라미터가 달라지면 `visible_when`으로 그 값일 때만 파라미터를 보입니다. `param`은 같은 노드의 enum이나 불리언 파라미터이고, `in`에는 그 파라미터의 값(enum은 `values`의 이름, 불리언은 `true`나 `false`)을 적습니다. 값이 `'true'`인 enum은 따옴표로 감쌉니다. 가리킨 파라미터에도 조건이 있으면 그 파라미터가 보일 때만 보입니다. 없는 파라미터, 맞지 않는 값, 순환은 등록 오류입니다.
+
+```yaml
+params:
+  mode: {type: enum, values: [fixed, auto], default: fixed, label: sample-cloud.mode}
+  count: {type: int, min: 1, default: 100, label: sample-cloud.count, visible_when: {param: mode, in: [fixed]}}
+  refine: {type: bool, default: false, label: sample-cloud.refine}
+  refine_steps: {type: int, min: 1, default: 10, label: sample-cloud.refine_steps, visible_when: {param: refine, in: [true]}}
+```
+
+- 숨기기는 화면에서만 합니다. 숨은 파라미터도 값이 그래프에 남고 `ctx.param(name)`으로 그대로 들어오며 캐시 키에도 들어갑니다. 숨은 파라미터의 값이 틀리면 실행을 막지 않고 기본값으로 바꿔 넘기므로, 코드는 그 파라미터가 숨는 방식에서 그 값을 쓰지 않아야 합니다.
 - 파라미터 이름을 바꿀 때는 기존 그래프가 깨지지 않게 이관을 선언합니다 ([편집기와 이관 예제](references/editor.md)).
 
 ### 진행과 지표 보내기
