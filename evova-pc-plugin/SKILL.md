@@ -121,6 +121,6 @@ def check_summary(ctx):
 
 앱 아래 상태 표시줄에 플러그인의 상태를 보이려면 [상태 표시줄 항목 예제](references/status-item.md)를 확인합니다. 갱신 함수는 `@plugin.status_item`으로 등록만 하고, 앱이 정한 간격과 사용자 동작에 따라 부릅니다. `python`과 `status_items` 권한이 모두 필요합니다.
 
-탐색기의 파일, 폴더 아이콘이나 파일을 여는 화면을 정하려면 [파일 형식 등록 예제](references/file-types.md)를 확인합니다. `files`에 이름 패턴 규칙을 선언하고 `files` 권한(여는 화면은 `file_views` 권한도)이 필요하며, 다른 플러그인과 같은 패턴이면 사용자가 앱 설정에서 고릅니다.
+탐색기의 파일, 폴더 아이콘이나 파일을 여는 화면을 정하려면 [파일 형식 등록 예제](references/file-types.md)를 확인합니다. `files`에 이름 패턴 규칙을 선언하고 `files` 권한(여는 화면은 `file_views` 권한도)이 필요하며, 다른 플러그인과 같은 패턴이면 사용자가 앱 설정에서 고릅니다. 흔한 형식에 보조 화면만 내려면 `alternative: true`로 "다른 방법으로 열기"에만 둡니다.
 
-파일을 여는 보기나 편집 화면을 HTML로 만들려면 [파일 화면 예제](references/file-view.md)를 확인합니다. 화면은 격리된 iframe에서 돌고 앱과 `postMessage` 메시지로만 파일을 주고받으며, 쓰기는 앱 전체 실행 취소의 한 단계가 됩니다. 동영상처럼 큰 파일은 `content: url`로 그 파일만 읽는 읽기 전용 주소를 받아 `<video>`, `<audio>`로 흘려 받습니다.
+파일을 여는 보기나 편집 화면을 HTML로 만들려면 [파일 화면 예제](references/file-view.md)를 확인합니다. 화면은 격리된 iframe에서 돌고 앱과 `postMessage` 메시지로만 파일을 주고받으며, 쓰기는 앱 전체 실행 취소의 한 단계가 됩니다. 동영상처럼 큰 파일은 `content: url`로 그 파일만 읽는 읽기 전용 주소를 받아 `<video>`, `<audio>`로 흘려 받습니다. 컨테이너나 메타데이터를 직접 풀어야 하면 `range_reads: true`로 같은 주소를 범위 요청으로 읽습니다.
