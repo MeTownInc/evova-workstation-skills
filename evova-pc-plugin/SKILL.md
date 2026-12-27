@@ -85,6 +85,28 @@ params:
 
 - 파라미터 이름을 바꿀 때는 기존 그래프가 깨지지 않게 이관을 선언합니다 ([편집기와 이관 예제](references/editor.md)).
 
+### 사용자가 볼 사본 (에셋 폴더)
+
+- 노드가 만든 파일을 사용자가 프로젝트 탐색기에서 보고 고치게 하려면 노드 YAML에 `asset_folder: true`를 적습니다. 실행할 때마다 호스트가 프로젝트의 `assets/workflows/<그래프 id>/<노드 id>/<실행 id>/` 폴더를 만들어 `ctx.asset_dir`로 줍니다. 선언하지 않은 노드는 늘 `None`입니다.
+- 에셋 폴더는 사본을 두는 곳입니다. 다음 노드는 에셋 폴더가 아니라 출력 경로(`ctx.output_path(port)`, 캐시)의 결과를 받으므로, 출력은 지금처럼 출력 경로에 모두 쓰고, 사용자가 볼 파일만 에셋 폴더에 한 번 더 복사합니다. 사용자가 에셋 폴더의 파일을 지우거나 고쳐도 실행에는 영향이 없어야 합니다.
+- 그 자리에 사용자가 둔 파일이나 폴더가 있거나 폴더를 만들지 못하면 `ctx.asset_dir`는 `None`이고, 호스트가 노드에 경고를 띄웁니다. 이때는 사본만 건너뛰고 노드는 정상으로 끝냅니다. 노드가 실패하면 호스트가 그 실행의 에셋 폴더를 지우고, 노드가 아무것도 두지 않은 빈 폴더도 지웁니다.
+- 캐시가 맞아 노드가 다시 돌지 않은 실행에는 새 폴더가 생기지 않습니다. 학습 결과처럼 크고 자주 바뀌는 결과는 선언하지 마세요. 사용자는 미리보기 탭의 "에셋으로 저장…"으로 원할 때 복사합니다.
+- Python 노드와 `entry`가 있는 외부 노드만 선언할 수 있습니다. 명령줄 틀만 쓰는 외부 노드는 폴더를 받을 자리가 없어 등록 오류입니다.
+
+```yaml
+asset_folder: true
+```
+
+```python
+@plugin.node("masks")
+def masks(ctx):
+    out = ctx.output_path("masks")
+    write_masks(out)                       # 다음 노드가 받는 결과
+    if ctx.asset_dir is not None:          # 사용자가 볼 사본
+        shutil.copytree(out, ctx.asset_dir / "masks")
+    return {"masks": out}
+```
+
 ### 진행과 지표 보내기
 
 - 미리보기 뷰(노드의 `preview_view`)에는 `view = ctx.view()`로 보냅니다. 진행은 `view.progress(위젯, 0~1)`, 수치 하나는 `view.metric(위젯, 값)`, 손실처럼 반복마다 쌓이는 값은 `view.plot(위젯, 반복, 값, series=...)`를 씁니다.
