@@ -71,7 +71,7 @@ items:
   - {id: scene, label: sample-cloud.scene, create: {document: scene, default_name: Survey Scene}}
 ```
 
-- 편집기를 쓸 수 없으면(플러그인이 꺼짐, 권한 승인 전, Python 환경 준비 전) 그 항목은 보이지 않고, 보일 항목이 없는 하위 메뉴도 숨깁니다. 앱은 `label` 키가 기준 언어 파일에 없거나 `editor`가 `editors`에 없으면 플러그인을 등록하지 않습니다.
+- 편집기를 쓸 수 없으면(플러그인이 꺼짐, 권한 승인 전) 그 항목은 보이지 않고, 보일 항목이 없는 하위 메뉴도 숨깁니다. Python 환경이 아직 없으면 항목은 보이고 문서도 만들 수 있지만, 문서를 열면 편집기 대신 "환경 받기" 안내가 뜨고 환경을 다 받으면 편집기로 바뀝니다. 앱은 `label` 키가 기준 언어 파일에 없거나 `editor`가 `editors`에 없으면 플러그인을 등록하지 않습니다.
 
 씬 문서의 씬 트리에도 우클릭 "추가" 메뉴가 있습니다. 같은 `create/*.yaml`에 맨 위 항목의 `menu: scene`을 적으면 그 메뉴에 들어가고, 항목은 `create` 대신 `scene` 동작을 가집니다. 씬 편집은 앱의 명령이라 동작은 앱이 정한 것만 고를 수 있습니다: `import`(파일 가져오기 창), `group`(그룹), `light`(라이트, `light: directional | point | ambient`), `camera_path`(카메라 경로), `usd_reference`(USD 참조 창). 새 노드는 사용자가 고른 그룹 아래에 들어갑니다. 같은 `create_items` 권한을 씁니다.
 
