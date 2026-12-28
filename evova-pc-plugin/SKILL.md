@@ -41,7 +41,7 @@ runtime:
 1. `nodes/*.yaml`에서 노드 ID, 정수 버전, `runtime: python`, `entry`, 포트와 파라미터를 선언합니다. `entry`와 Python의 `@plugin.node(...)`에 같은 이름을 씁니다. 포트와 기본 입력 위젯은 정적 선언으로 결정됩니다.
 2. `from evova_pc_plugin_sdk import Plugin`과 `plugin = Plugin()`으로 등록합니다. 실행 함수에서 `ctx.input_path(port)`, `ctx.output_path(port)`, `ctx.param(name)`을 사용합니다. 호스트가 지정한 출력 폴더 안에서만 결과를 만들고 긴 반복 중 `ctx.cancelled`를 확인합니다.
 3. 기존 타입으로 계약을 표현할 수 있으면 해당 ID를 사용합니다. 다른 패키지 타입도 참조할 수 있습니다. 새 타입은 자신의 ID 아래에 정의하고 외부 공급자는 `plugin.depends`로 선언합니다.
-   - 3DGS 결과를 내는 노드는 출력 타입을 `core.GaussianModel`(PLY), `core.GaussianCompressedPly`, `core.GaussianSpz`, `core.GaussianSog`, `core.GaussianGltf`, `core.GaussianUsd` 중 하나로 선언합니다. 이 타입의 출력은 실행이 끝나면 앱 탐색기의 가상 자산 목록에 나타나고, 사용자가 복사 없이 USD 씬에 넣습니다. 씬은 기본으로 그 노드의 가장 최근 결과를 따르므로, 같은 입력과 파라미터에서 같은 파일을 내도록(캐시 키 규칙) 작성합니다.
+   - 3DGS 결과를 내는 노드는 출력 타입을 `core.GaussianModel`(PLY), `core.GaussianCompressedPly`, `core.GaussianSpz`, `core.GaussianSog`, `core.GaussianGltf`, `core.GaussianUsd` 중 하나로 선언합니다. 이 타입의 출력은 실행이 끝나면 앱 탐색기의 가상 에셋 목록에 나타나고, 사용자가 복사 없이 USD 씬에 넣습니다. 씬은 기본으로 그 노드의 가장 최근 결과를 따르므로, 같은 입력과 파라미터에서 같은 파일을 내도록(캐시 키 규칙) 작성합니다.
 4. 사용자에게 보여 줄 이름과 설명, 매개변수와 오류는 번역 키로 둡니다. `locales/ko.json`과 `locales/en.json`은 플러그인 ID를 최상위 키로 둡니다. 예를 들어 노드의 `label: sample-cloud.nodes.convert.label`은 해당 ID 아래의 `nodes.convert.label`을 참조합니다. 앱이 관리하는 `plugins.catalog` 접두어를 중복해서 넣지 않습니다.
 
 특정 공급자의 버전 범위를 제한하려면 `plugin` 아래에 두 필드를 함께 작성합니다. 순환 의존과 선택된 버전의 불일치는 등록을 막습니다. 다른 플러그인의 함수를 직접 호출하지 않고 타입이 맞는 그래프 포트를 연결합니다.
