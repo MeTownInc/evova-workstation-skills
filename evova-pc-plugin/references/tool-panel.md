@@ -30,17 +30,19 @@ tool_panels:
 | 앱 → 화면 | `{type: 'theme', theme}` | `theme.vars`는 `--color-surface` 같은 CSS 사용자 속성의 지금 값입니다. |
 | 앱 → 화면 | `{type: 'active', active}` | 탭이 보이는지입니다. |
 | 앱 → 화면 | `{type: 'scene', editable, up_axis, selection}` | 씬이나 선택이 바뀔 때마다 옵니다. `up_axis`는 `'Y'`나 `'Z'`, `selection`은 `{id, name, world}`나 `null`입니다. `world`는 월드 변환(열 우선 16개 값)입니다. |
-| 화면 → 앱 | `{type: 'pick_start', prompt}` | 점 찍기를 시작하거나 안내 글(200자까지)을 바꿉니다. 글은 뷰포트 위에 취소 단추와 함께 보입니다. |
+| 화면 → 앱 | `{type: 'pick_start', prompt}` | 점 찍기를 시작하거나 안내 글(1~200자)을 바꿉니다. 글은 뷰포트 위에 취소 단추와 함께 보입니다. |
 | 앱 → 화면 | `{type: 'picked', point, viewer}` | 뷰포트를 클릭할 때마다 옵니다. `point`는 `{position, node, in_selection}`이고 표면이 없으면 `null`입니다. `in_selection`은 고른 요소나 그 아래 요소를 맞혔는지, `viewer`는 카메라 위치입니다. |
 | 화면 → 앱 | `{type: 'pick_stop'}` | 점 찍기를 끝냅니다. |
-| 앱 → 화면 | `{type: 'pick_ended'}` | 사용자가 취소했거나 다른 탭이 점 찍기를 시작했습니다. 진행 중이던 단계를 지웁니다. |
+| 앱 → 화면 | `{type: 'pick_ended'}` | 사용자가 취소했거나, 다른 탭이 점 찍기를 시작했거나, 편집하는 씬이 바뀌었습니다. 점을 다 찍고 표시만 남은 단계에서 Esc를 눌러도 옵니다. 진행 중이던 단계와 표시를 지웁니다. |
 | 화면 → 앱 | `{type: 'markers', points, connect}` | 뷰포트에 표시할 월드 좌표의 점(256개까지)입니다. `connect`가 참이면 선으로 잇습니다. 빈 목록을 보내면 지웁니다. |
-| 화면 → 앱 | `{type: 'transform', id, node, matrix}` | 요소 `node`의 월드 변환 앞에 행렬(열 우선, 마지막 행 0, 0, 0, 1)을 곱합니다. |
+| 화면 → 앱 | `{type: 'transform', id, node, matrix}` | 요소 `node`의 월드 변환 앞에 행렬(열 우선, 마지막 행 0, 0, 0, 1)을 곱합니다. `id`는 화면이 정하는 1~128자 문자열이고 `transformed`에 그대로 돌아옵니다. |
 | 앱 → 화면 | `{type: 'transformed', id, ok, error}` | 결과입니다. `error`는 `read_only`, `missing`, `unsupported`, `rejected` 가운데 하나입니다. |
 | 화면 → 앱 | `{type: 'key', key, code, ctrlKey, metaKey, shiftKey, altKey}` | 화면이 쓰지 않는 단축키를 앱에 넘깁니다. |
 
 - 좌표는 월드 좌표이고 단위는 미터입니다.
 - `transform` 한 번이 앱 전체 실행 취소의 한 단계입니다. 부모 아래 요소도 월드 기준으로 계산하면 앱이 로컬 변환으로 바꿉니다. 부모의 크기가 축마다 달라 위치, 회전, 크기로 나타낼 수 없으면 `unsupported`입니다. 에셋 파일은 바뀌지 않습니다.
+- 클릭의 답은 조금 늦게 올 수 있습니다. 점을 찍는 중에 다른 도구나 단계로 바꾸면 `pick_stop`을 보낸 뒤 `pick_start`를 보내, 앞 클릭의 답이 새 단계에 들어가지 않게 합니다.
+- `transform`을 보낸 뒤 `transformed`가 올 때까지는 같은 변환을 다시 보내지 않습니다. 두 번 보내면 두 번 적용됩니다.
 - `editable`이 거짓이면(읽기 전용으로 연 프로젝트) 점 찍기와 변환이 거절됩니다. 단추를 꺼 둡니다.
 
 ## 예: 찍은 점의 높이를 0으로 내리기
