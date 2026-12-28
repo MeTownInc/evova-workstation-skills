@@ -31,7 +31,7 @@ file_views:
 
 - 앱은 화면을 탭 안의 격리된 iframe(`sandbox="allow-scripts"`)으로 띄웁니다. 화면에는 고유 출처가 없어 앱의 DOM, Node, 쿠키, `localStorage`에 닿지 못합니다.
 - 화면의 파일은 `evova-plugin://<플러그인 id>/<경로>`로 불러옵니다. 상대 경로(`viewer.js`, `../locales/ko.json`)를 쓰면 됩니다. 화면의 출처가 없으므로 `<script type="module">`과 `fetch`는 CORS 요청이 되고, 앱이 이를 허용합니다.
-- CSP가 플러그인 폴더의 파일만 허용합니다. 외부 CDN, 네트워크 요청, 인라인 `<script>`, 폼 전송, 다른 iframe은 동작하지 않습니다. 라이브러리는 플러그인 폴더에 넣습니다. 인라인 스타일과 `data:`, `blob:` 그림은 쓸 수 있고, wasm과 worker도 플러그인 폴더에서 불러올 수 있습니다.
+- CSP가 플러그인 폴더의 파일만 허용합니다. 외부 CDN, 네트워크 요청, 인라인 `<script>`, 폼 전송(`submit` 이벤트도 오지 않음), 다른 iframe은 동작하지 않습니다. 라이브러리는 플러그인 폴더에 넣습니다. 인라인 스타일과 `data:`, `blob:` 그림은 쓸 수 있고, wasm과 worker도 플러그인 폴더에서 불러올 수 있습니다.
 - 내줄 수 있는 파일 형식은 HTML, JS, CSS, JSON, SVG, PNG, JPEG, WebP, GIF, wasm, woff2입니다. 앱에 들어 있는 플러그인으로 배포할 때는 HTML, JS, CSS, SVG만 넣을 수 있습니다.
 - 고르지 않은 탭의 화면도 그대로 남아 있으므로 화면 상태를 따로 저장할 필요는 없습니다.
 
@@ -46,7 +46,7 @@ file_views:
 | 앱 → 화면 | `{type: 'content', bytes}` | 파일 내용 `ArrayBuffer`이며, 파일이 없으면 `null`입니다. 쓰기, 실행 취소, 다시 실행 뒤에도 다시 옵니다. `content: bytes`(기본) 화면에만 옵니다. |
 | 앱 → 화면 | `{type: 'stream', url, size}` | `content: url` 화면에 `content` 대신 옵니다. `url`은 그 파일만 읽는 읽기 전용 주소이고 파일이 없으면 `null`, `size`는 바이트 수입니다. |
 | 앱 → 화면 | `{type: 'active', active}` | 탭이 보이는지입니다. 고르지 않은 탭도 화면이 남아 있으므로, 소리나 애니메이션은 `false`일 때 멈춥니다. |
-| 앱 → 화면 | `{type: 'theme', theme}` | `theme.vars`는 `--color-surface` 같은 CSS 사용자 속성의 지금 값입니다. |
+| 앱 → 화면 | `{type: 'theme', theme}` | `theme.vars`는 `--color-surface` 같은 CSS 사용자 속성의 지금 값입니다. 색, 간격, 반지름, 크기, 글꼴 토큰이 들어 있습니다. |
 | 화면 → 앱 | `{type: 'write', id, bytes}` | 파일 전체를 새 내용으로 씁니다. `id`는 64자 이하 문자열입니다. |
 | 앱 → 화면 | `{type: 'written', id, ok}` | 쓰기 결과입니다. |
 | 화면 → 앱 | `{type: 'key', key, code, ctrlKey, metaKey, shiftKey, altKey}` | 화면이 쓰지 않는 단축키를 앱에 넘깁니다. Ctrl/Cmd 조합과 F1~F12만 받습니다. |
