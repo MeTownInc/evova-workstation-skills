@@ -30,7 +30,7 @@ file_views:
 ## 실행 환경
 
 - 앱은 화면을 탭 안의 격리된 iframe(`sandbox="allow-scripts"`)으로 띄웁니다. 화면에는 고유 출처가 없어 앱의 DOM, Node, 쿠키, `localStorage`에 닿지 못합니다.
-- 화면의 파일은 `evova-plugin://<플러그인 id>/<경로>`로 불러옵니다. 상대 경로(`viewer.js`, `../locales/ko.json`)를 쓰면 됩니다. 화면의 출처가 없으므로 `<script type="module">`과 `fetch`는 CORS 요청이 되고, 앱이 이를 허용합니다.
+- 화면의 파일은 `evova-plugin://<플러그인 id>/~<버전>/<경로>`로 불러옵니다. 창마다 다른 버전을 쓸 수 있어 앱이 버전을 경로에 넣습니다. 상대 경로(`viewer.js`, `../locales/ko.json`)만 쓰고 `/`로 시작하는 경로는 쓰지 않습니다. 화면의 출처가 없으므로 `<script type="module">`과 `fetch`는 CORS 요청이 되고, 앱이 이를 허용합니다.
 - 사용자가 다른 PC의 브라우저로 앱에 접속하면 같은 화면이 `evova-plugin://` 대신 HTTP 주소로 뜹니다. 주소를 직접 적지 말고 상대 경로를 쓰면 두 곳에서 똑같이 동작합니다.
 - CSP가 플러그인 폴더의 파일만 허용합니다. 외부 CDN, 네트워크 요청, 인라인 `<script>`, 폼 전송(`submit` 이벤트도 오지 않음), 다른 iframe은 동작하지 않습니다. 라이브러리는 플러그인 폴더에 넣습니다. 인라인 스타일과 `data:`, `blob:` 그림은 쓸 수 있고, wasm과 worker도 플러그인 폴더에서 불러올 수 있습니다.
 - 내줄 수 있는 파일 형식은 HTML, JS, CSS, JSON, SVG, PNG, JPEG, WebP, GIF, wasm, woff2입니다. 앱에 들어 있는 플러그인으로 배포할 때는 HTML, JS, CSS, SVG만 넣을 수 있습니다.
