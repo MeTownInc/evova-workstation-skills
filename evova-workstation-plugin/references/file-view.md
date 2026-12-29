@@ -31,6 +31,7 @@ file_views:
 
 - 앱은 화면을 탭 안의 격리된 iframe(`sandbox="allow-scripts"`)으로 띄웁니다. 화면에는 고유 출처가 없어 앱의 DOM, Node, 쿠키, `localStorage`에 닿지 못합니다.
 - 화면의 파일은 `evova-plugin://<플러그인 id>/<경로>`로 불러옵니다. 상대 경로(`viewer.js`, `../locales/ko.json`)를 쓰면 됩니다. 화면의 출처가 없으므로 `<script type="module">`과 `fetch`는 CORS 요청이 되고, 앱이 이를 허용합니다.
+- 사용자가 다른 PC의 브라우저로 앱에 접속하면 같은 화면이 `evova-plugin://` 대신 HTTP 주소로 뜹니다. 주소를 직접 적지 말고 상대 경로를 쓰면 두 곳에서 똑같이 동작합니다.
 - CSP가 플러그인 폴더의 파일만 허용합니다. 외부 CDN, 네트워크 요청, 인라인 `<script>`, 폼 전송(`submit` 이벤트도 오지 않음), 다른 iframe은 동작하지 않습니다. 라이브러리는 플러그인 폴더에 넣습니다. 인라인 스타일과 `data:`, `blob:` 그림은 쓸 수 있고, wasm과 worker도 플러그인 폴더에서 불러올 수 있습니다.
 - 내줄 수 있는 파일 형식은 HTML, JS, CSS, JSON, SVG, PNG, JPEG, WebP, GIF, wasm, woff2입니다. 앱에 들어 있는 플러그인으로 배포할 때는 HTML, JS, CSS, SVG만 넣을 수 있습니다.
 - 고르지 않은 탭의 화면도 그대로 남아 있으므로 화면 상태를 따로 저장할 필요는 없습니다.
@@ -116,7 +117,7 @@ window.addEventListener('message', (event) => {
 window.parent.postMessage({ evova: 1, type: 'ready' }, '*');
 ```
 
-- 주소는 `evova-file://<토큰>/<파일 이름>` 모양이고, 그 탭이 연 파일 하나만 읽습니다. 주소의 파일 이름을 바꿔도 다른 파일을 읽을 수 없습니다.
+- 주소는 앱에서 `evova-file://<토큰>/<파일 이름>`, 브라우저 접속에서 HTTP 주소입니다. 모양에 기대지 말고 받은 `url`을 그대로 씁니다. 이 주소는 그 탭이 연 파일 하나만 읽습니다. 주소의 파일 이름을 바꿔도 다른 파일을 읽을 수 없습니다.
 - 앱이 범위 요청(`Range`)에 206으로 답하므로 수 GB 파일도 처음부터 다 읽지 않고 탐색합니다. 쓰기 방법은 없고, `edits: true`와 함께 선언할 수 없습니다.
 - 탭을 닫거나, 이 파일이 실행 취소 등으로 바뀌거나, 앱 창을 새로 고치면 주소가 무효가 됩니다. 파일이 바뀌면 새 주소로 `stream`이 다시 오므로, 보던 위치를 기억했다가 이어 보입니다. 저장하지 않은 변경이 있으면 그 내용(저장 전 사본)을 읽고, 지운 파일이면 `url`이 `null`입니다.
 - 기본으로는 이 주소를 미디어 요소로만 읽을 수 있습니다. CSP가 `media-src`에만 허용하므로 `fetch`, `XMLHttpRequest`, `<img>`로는 읽지 못합니다.
@@ -132,7 +133,7 @@ async function readRange(url, start, end) {
 ```
 
 - 동영상 프레임을 WebGL 텍스처로 올리려면 `video.crossOrigin = 'anonymous'`를 `src`보다 먼저 정합니다. 없으면 `texImage2D`가 `SecurityError`를 냅니다.
-- 화면은 보안 출처라 WebCodecs(`VideoDecoder`)를 쓸 수 있습니다. 어떤 코덱을 풀 수 있는지는 PC마다 다르므로 `VideoDecoder.isConfigSupported`로 확인하고, 안 되면 대신 보일 것을 준비합니다.
+- 앱 창의 화면은 보안 출처라 WebCodecs(`VideoDecoder`)를 쓸 수 있습니다. 브라우저로 접속한 화면은 HTTPS나 localhost가 아니면 `VideoDecoder`, 비동기 클립보드, `crypto.randomUUID`가 없으므로, 쓰기 전에 있는지 확인하고 대신 보일 것을 준비합니다. 어떤 코덱을 풀 수 있는지는 PC마다 다르므로 `VideoDecoder.isConfigSupported`로 확인하고, 안 되면 대신 보일 것을 준비합니다.
 - 파일 전체가 작아 통째로 받아도 되면 `content: bytes`가 더 간단합니다.
 - 재생할 수 있는 형식은 앱에 든 Chromium이 여는 것입니다. MP4, WebM, Matroska의 H.264, VP8, VP9, AV1은 재생되고, HEVC는 그 PC의 그래픽 드라이버가 하드웨어 디코딩을 지원할 때만 재생됩니다. `video` 요소의 `error` 이벤트로 재생하지 못한 것을 알리고, `loadedmetadata` 뒤 `videoWidth`가 0이면 소리만 나는 경우라 그것도 알립니다.
 - 앱에 들어 있는 video-viewer 플러그인이 이 방식을 쓰고, pano-viewer는 `range_reads`로 Insta360 파일의 렌즈 보정과 렌즈별 트랙을 직접 읽습니다.
