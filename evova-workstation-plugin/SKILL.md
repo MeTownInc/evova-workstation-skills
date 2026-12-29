@@ -5,7 +5,7 @@ description: Create, update or review an evova-workstation plugin package. Use f
 
 # evova-workstation 플러그인 작성
 
-대상 앱 버전과 기존 패키지의 manifest, 예제 및 SDK를 먼저 확인합니다. 새 패키지는 비공개 앱 소스를 참조하지 않고 독립 폴더에서 작성합니다. 앱에서 제공하지 않는 SDK 배포 주소나 버전을 추측하지 않습니다.
+대상 앱 버전과 기존 패키지의 manifest, 예제 및 SDK를 먼저 확인합니다. 새 패키지는 비공개 앱 소스를 참조하지 않고 독립 폴더에서 작성합니다. SDK는 PyPI의 `evova-workstation-plugin`이며, 아래 표에 없는 버전이나 다른 배포 주소를 추측하지 않습니다.
 
 ## 패키지와 실행 환경
 
@@ -24,6 +24,7 @@ runtime:
   kind: python
   lifecycle: task
   python: '3.11'
+  sdk: 0.1.0
   lockfile: uv.lock
   entry: sample_cloud.worker:plugin
 ```
@@ -31,15 +32,27 @@ runtime:
 - `plugin.api_version`은 호스트 API 판입니다. 생략하면 1판으로 취급합니다. 패키지 배포 버전은 `plugin.version`에 따로 지정합니다.
 - 워커는 기본적으로 작업마다 종료합니다. 준비 비용이 큰 모델을 같은 프로젝트의 여러 노드 실행에서 재사용해야 하면 `runtime.lifecycle: session`을 지정합니다. 작업별 경로, 취소 상태나 입력은 전역 변수에 남기지 않습니다. 호스트가 어느 시점에든 워커를 다시 시작할 수 있게 작성합니다.
 - `plugin.license`에는 패키지의 SPDX 식별자를 적습니다. 적지 않은 패키지는 앱이 켜지 않습니다. 예시 라이선스는 실제 배포 조건으로 교체합니다. 코드와 모델, 사용자가 별도로 받을 도구의 조건을 각각 확인합니다. 비공개 데이터와 인증 정보는 포함하지 않습니다.
-- Python 의존성은 패키지의 `pyproject.toml`과 `uv.lock`으로 관리합니다. SDK는 앱이 워커에 제공합니다. `.venv`, 개발 캐시, 학습 데이터와 모델 가중치를 배포 파일에서 제외합니다.
+- Python 의존성은 패키지의 `pyproject.toml`과 `uv.lock`으로 관리합니다. SDK는 앱이 워커에 제공하므로 `[project] dependencies`에 적지 않고, 개발 의존성으로만 받습니다(아래 "SDK와 앱 버전"). `.venv`, 개발 캐시, 학습 데이터와 모델 가중치를 배포 파일에서 제외합니다.
 - 앱은 `uv.lock`으로 설치본마다 Python 환경을 한 번 만듭니다. 여러 창이나 프로젝트가 같은 환경이나 같은 모델을 요청해도 한 번만 만들거나 받고, 모두 같은 진행과 결과를 봅니다. 환경을 만드는 동안 그 플러그인의 노드를 실행하면 실패하지 않고 환경이 끝날 때까지 기다렸다가 시작합니다. 사용 중인 패키지와 캐시는 다음처럼 막힙니다. 그 판의 환경을 만드는 중이면 패키지를 지우거나 업데이트할 수 없습니다(`plugin.in_use_env`). 그 플러그인의 모델을 받는 중이면 패키지를 지울 수 없습니다(`plugin.in_use_model`). 노드가 어느 프로젝트에서든 실행 중이면 패키지를 지우거나 업데이트할 수 없고, 다 만든 환경을 다시 만들 수도 없습니다(`plugin.in_use_run`). 모델을 받는 중에는 그 모델이나 플러그인 캐시를 지울 수 없습니다(`plugin.model_busy`). 앱 밖에서 띄운 다른 프로세스가 같은 환경을 만들거나 같은 모델을 받고 있으면 시작하지 않고 `plugin.env_busy`나 `plugin.model_busy`로 알립니다. 그 프로세스가 그 판의 환경을 만드는 중이면 패키지 지우기도 `plugin.env_busy`로 막힙니다. 플러그인 캐시를 지워도 캐시 폴더의 `.downloads/` 안에 있는 `.lock` 파일은 남습니다. 플러그인 코드는 이 폴더의 파일을 지우지 않습니다. 개발 중 새 판을 설치하거나 환경을 다시 만들어 시험할 때는 실행을 먼저 끝냅니다. 개발용으로 연결한 폴더는 복사하지 않고 그대로 쓰지만, 앱의 Python 환경은 그 폴더의 `.venv`가 아니라 앱 캐시 폴더(`dev-envs/<id>-<연결 경로 해시>/`)에 따로 만듭니다. 그래서 직접 `uv sync`로 만든 `.venv`와 dev 의존성은 앱이 건드리지 않고, 앱 환경은 늘 `uv.lock`과 manifest의 Python 판 그대로입니다. 앱은 설치하거나 연결할 때 환경을 만들지 않습니다. 사용자가 그 플러그인의 노드에서 "환경 받기"나 "모델 받기"를 눌러야 만들고, 노드가 없는 플러그인은 편집기를 열거나 상태 표시줄 항목을 눌러, 진단을 기다리는 플러그인은 플러그인 창 권한 탭의 진단 자리에서 "환경 받기"를 누릅니다. 플러그인 창은 환경과 받은 모델을 보여 주고 지우기만 합니다. `uv.lock`을 바꾸면 환경이 lockfile과 맞지 않는 상태가 되어 같은 곳에 다시 "환경 받기"가 뜹니다. 개발용 연결의 권한 승인은 연결 폴더로 기억하므로 코드를 고쳐도 다시 승인하지 않고, 새 권한을 선언했을 때만 그 권한을 다시 묻습니다. 설치한 패키지는 내용이 바뀌면 다시 승인해야 합니다.
 - 모듈을 가져올 때는 등록만 합니다. 대용량 라이브러리 로딩과 GPU 초기화는 실제로 필요한 함수에서 처리합니다. 제어 통신은 SDK에 맡깁니다. 별도 CLI를 실행한다면 취소 시 자식도 정리합니다.
 - OS와 GPU 요구 조건은 `requirements`에 선언합니다. 실제 실행 검사가 필요한 패키지는 `requirements.diagnostic: true`와 `@plugin.compatibility`를 사용합니다. 인자 없는 함수가 제한 시간 안에 참을 반환해야 합니다. 진단은 사용자가 동의한 뒤 실행되므로 설치나 다운로드를 몰래 수행하지 않습니다.
 
+### SDK와 앱 버전
+
+- 플러그인 폴더에서 `uv add --dev evova-workstation-plugin==0.1.0`으로 SDK를 받으면 자동 완성, 타입 검사와 단위 테스트를 쓸 수 있습니다. 앱은 환경을 만들 때 개발 의존성을 설치하지 않고, 실행할 때는 앱에 든 SDK를 넣습니다. 그래서 개발용으로 받은 버전은 사용자 PC의 실행에 영향을 주지 않습니다.
+- `runtime.sdk`에는 필요한 최소 SDK 버전을 `0.1.0` 형식으로 적습니다. Python 런타임의 필수 항목이며 범위나 프리릴리스는 쓸 수 없습니다. 앱에 든 SDK가 이보다 낮으면 앱은 플러그인을 켜지 않고 앱을 업데이트하라고 알립니다(`plugin.sdk_too_old`).
+- 개발용으로 받는 SDK는 `runtime.sdk`와 같은 버전으로 맞춥니다. 더 새 SDK로 개발하면 선언한 버전에 없는 API를 써도 타입 검사가 찾지 못합니다. 개발용 연결에서는 앱이 `uv.lock`을 보고 경고합니다(`plugin.sdk_declared_lower`).
+- 공개 API는 `evova_workstation_plugin`에서 바로 가져올 수 있는 이름입니다. 하위 모듈의 나머지는 예고 없이 바뀔 수 있으므로 쓰지 않습니다.
+- 기능이 더해지면 SDK 버전만 오르고 기존 플러그인은 그대로 동작합니다. 기존 기능이 없어지거나 바뀌면 `plugin.api_version`이 요구하는 호스트 API 판도 오르므로, 새 판에 맞춰 플러그인을 고쳐 배포합니다.
+
+| 앱 | SDK |
+|---|---|
+| 개발 중 (첫 릴리스 전) | 0.1.0 |
+
 ## 그래프와 데이터
 
 1. `nodes/*.yaml`에서 노드 ID, 정수 버전, `runtime: python`, `entry`, 포트와 파라미터를 선언합니다. `entry`와 Python의 `@plugin.node(...)`에 같은 이름을 씁니다. 포트와 기본 입력 위젯은 정적 선언으로 결정됩니다.
-2. `from evova_workstation_plugin_sdk import Plugin`과 `plugin = Plugin()`으로 등록합니다. 실행 함수에서 `ctx.input_path(port)`, `ctx.output_path(port)`, `ctx.param(name)`을 사용합니다. 호스트가 지정한 출력 폴더 안에서만 결과를 만들고 긴 반복 중 `ctx.cancelled`를 확인합니다.
+2. `from evova_workstation_plugin import Plugin`과 `plugin = Plugin()`으로 등록합니다. 실행 함수에서 `ctx.input_path(port)`, `ctx.output_path(port)`, `ctx.param(name)`을 사용합니다. 호스트가 지정한 출력 폴더 안에서만 결과를 만들고 긴 반복 중 `ctx.cancelled`를 확인합니다.
 3. 기존 타입으로 계약을 표현할 수 있으면 해당 ID를 사용합니다. 다른 패키지 타입도 참조할 수 있습니다. 새 타입은 자신의 ID 아래에 정의하고 외부 공급자는 `plugin.depends`로 선언합니다.
    - 3DGS 결과를 내는 노드는 출력 타입을 `core.GaussianModel`(PLY), `core.GaussianCompressedPly`, `core.GaussianSpz`, `core.GaussianSog`, `core.GaussianGltf`, `core.GaussianUsd` 중 하나로 선언합니다. 이 타입의 출력은 실행이 끝나면 앱 탐색기의 가상 에셋 목록에 나타나고, 사용자가 복사 없이 USD 씬에 넣습니다. 씬은 기본으로 그 노드의 가장 최근 결과를 따르므로, 같은 입력과 파라미터에서 같은 파일을 내도록(캐시 키 규칙) 작성합니다.
 4. 사용자에게 보여 줄 이름과 설명, 매개변수와 오류는 번역 키로 둡니다. `locales/ko.json`과 `locales/en.json`은 플러그인 ID를 최상위 키로 둡니다. 예를 들어 노드의 `label: sample-cloud.nodes.convert.label`은 해당 ID 아래의 `nodes.convert.label`을 참조합니다. 앱이 관리하는 `plugins.catalog` 접두어를 중복해서 넣지 않습니다.

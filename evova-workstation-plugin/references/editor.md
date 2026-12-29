@@ -14,7 +14,7 @@ editors:
 기존 워커에서 같은 `plugin`에 편집기 콜백을 등록합니다. 전역 이름은 `sample-cloud.plan`입니다.
 
 ```python
-from evova_workstation_plugin_sdk import Editor
+from evova_workstation_plugin import Editor
 
 
 @plugin.editor("plan")

@@ -20,6 +20,7 @@ status_items:
 runtime:
   kind: python
   python: '3.11'
+  sdk: 0.1.0
   lockfile: uv.lock
   entry: sample_queue.status:plugin
 ```
@@ -31,7 +32,7 @@ runtime:
 ## 갱신 함수
 
 ```python
-from evova_workstation_plugin_sdk import Plugin, StatusItem
+from evova_workstation_plugin import Plugin, StatusItem
 
 plugin = Plugin()
 paused = False

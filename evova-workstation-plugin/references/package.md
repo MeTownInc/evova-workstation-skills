@@ -12,7 +12,12 @@ name = "sample-cloud"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = []
+
+[dependency-groups]
+dev = ["evova-workstation-plugin==0.1.0"]
 ```
+
+SDK는 타입과 테스트에만 쓰는 개발 의존성입니다. 버전은 manifest의 `runtime.sdk`와 맞춥니다.
 
 `types/count.yaml`은 형식과 일반 검사를 연결합니다.
 
@@ -43,13 +48,13 @@ params:
 `sample_cloud/__init__.py`는 빈 파일로 두고 `sample_cloud/worker.py`에 진입점을 작성합니다.
 
 ```python
-from evova_workstation_plugin_sdk import Plugin
+from evova_workstation_plugin import Plugin, RunContext, ValidationContext, ValidationResult
 
 plugin = Plugin()
 
 
 @plugin.node("sample-cloud.create")
-def create(ctx):
+def create(ctx: RunContext) -> dict[str, str]:
     result = ctx.output_path("result")
     result.parent.mkdir(parents=True, exist_ok=True)
     value = int(ctx.param("count", 3))
@@ -58,14 +63,14 @@ def create(ctx):
 
 
 @plugin.validator("count")
-def size(ctx):
+def size(ctx: ValidationContext) -> ValidationResult:
     if ctx.path.stat().st_size != 4:
         return ctx.invalid("sample-cloud.invalid_size")
     return ctx.valid()
 
 
 @plugin.validator("count", deep=True)
-def range_check(ctx):
+def range_check(ctx: ValidationContext) -> ValidationResult:
     if ctx.path.stat().st_size != 4:
         return ctx.invalid("sample-cloud.invalid_size")
     value = int.from_bytes(ctx.path.read_bytes(), "little")
