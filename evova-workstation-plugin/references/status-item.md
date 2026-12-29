@@ -31,7 +31,7 @@ runtime:
 ## 갱신 함수
 
 ```python
-from evova_pc_plugin_sdk import Plugin, StatusItem
+from evova_workstation_plugin_sdk import Plugin, StatusItem
 
 plugin = Plugin()
 paused = False

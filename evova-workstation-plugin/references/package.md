@@ -43,7 +43,7 @@ params:
 `sample_cloud/__init__.py`는 빈 파일로 두고 `sample_cloud/worker.py`에 진입점을 작성합니다.
 
 ```python
-from evova_pc_plugin_sdk import Plugin
+from evova_workstation_plugin_sdk import Plugin
 
 plugin = Plugin()
 
