@@ -1,0 +1,309 @@
+# 실행 중인 노드: 진행, 실패, 모델, 중단
+
+Python 노드의 실행 함수가 받는 `ctx`(`RunContext`)로 앱과 주고받는 방법입니다. 예제는 [숫자 파일 예제](package.md)의 `sample-cloud` 패키지에 노드를 더하는 형태입니다.
+
+| 하려는 일 | 쓰는 것 |
+|---|---|
+| 노드 아래 진행 띠와 남은 시간 채우기 | `ctx.progress` |
+| 취소에 응답하기 | `ctx.check_cancelled()`, `ctx.cancelled` |
+| 실패 이유를 번역된 문장으로 보이기 | `NodeError` |
+| 개발용 기록 남기기 | `ctx.log(...)` |
+| 사용자가 받은 모델 가중치 쓰기 | `downloads.models`, `ctx.model(id)` |
+| "여기서 중단"과 이어 하기 | `ctx.stop_requested`, `ctx.finish_early`, `ctx.checkpoint`, `ctx.resume` |
+| 만드는 중의 결과 보이기 | `ctx.snapshot`, `ctx.view()` |
+| Windows의 한글 경로를 C++ 라이브러리에 넘기기 | `ctx.ascii_path(path)` |
+
+## 폴더
+
+| 이름 | 용도 |
+|---|---|
+| `ctx.output_path(port)` | 다음 노드가 받는 결과를 쓰는 곳입니다 |
+| `ctx.work_dir` | 이번 실행의 작업 폴더입니다. 결과와 함께 캐시에 남으므로, 큰 임시 파일은 끝나기 전에 지웁니다 |
+| `ctx.snapshot_dir` | `ctx.snapshot`으로 알릴 파일을 쓰는 곳입니다 |
+| `ctx.cache_dir` | 실행과 플러그인 버전을 넘어 남길 파일을 두는 곳입니다. 앱 밖(단위 테스트 등)에서는 `None`입니다 |
+| `ctx.project_dir` | 프로젝트 폴더입니다. 읽을 때만 쓰고, 여기에 직접 쓰지 않습니다 |
+| `ctx.asset_dir` | 사용자가 볼 사본을 두는 곳입니다. `asset_folder: true`를 선언했을 때만 있습니다 |
+
+## 진행
+
+`ctx.progress`는 노드 전체를 나타내는 작업입니다. 작업을 어떻게 나누는지와 마친 양만 알리면, 비율 합치기와 남은 시간 계산은 앱이 합니다. 백분율이나 남은 시간을 직접 계산하지 않습니다.
+
+- `set_total(n)`은 같은 무게의 단계 `n`개(또는 개수 `n`개)로, `set_weights([0.2, 0.8])`은 무게가 다른 단계로 나눕니다. 아무것도 부르지 않으면 끝을 모르는 작업으로 보입니다.
+- `step(키, total=...)`은 지금 단계를 하는 자식 작업을 엽니다. `with` 블록이 정상으로 끝나면 그 단계를 마칩니다. 오류로 빠져나가면 닫히지 않아, 멈춘 자리가 화면에 남습니다.
+- `subtask(키)`는 닫아도 단계를 마치지 않는 자식입니다. 부모가 마친 수를 직접 세면서 지금 하는 일을 자세히 보일 때 씁니다.
+- `advance(k)`는 `k`개를 마쳤다고, `set_done(k)`는 지금까지 `k`개를 마쳤다고 알립니다. 도구가 비율만 알려 주면 `set_fraction(0~1)`을 씁니다. SDK가 보내는 횟수를 줄이므로 반복마다 불러도 됩니다.
+- 키는 플러그인 ID로 시작하는 번역 키입니다. 다른 키는 앱이 버립니다. 전체 개수를 정한 작업의 문장에는 `{{done}}`과 `{{total}}`을 쓸 수 있고, 값은 앱이 채웁니다.
+
+실행 중에는 노드 미리보기의 `progress` 위젯도 이 진행을 그대로 보이므로, `view.progress(...)`를 따로 보내지 않습니다.
+
+## 실패, 취소, 로그
+
+- 사용자가 고칠 수 있는 실패는 `NodeError("<플러그인 ID>.<이름>", {값})`으로 냅니다. 앱은 플러그인 번역의 `errors.<이름>`에서 문장을 찾고 `{{값 이름}}` 자리를 채웁니다. 번역이 없으면 사용자는 코드만 봅니다.
+- 타입 검증기의 `ctx.invalid("<플러그인 ID>.<키>")`는 규칙이 다릅니다. `errors`를 붙이지 않고 적은 키 그대로 찾습니다.
+- 다시 하면 될 수 있는 실패(순간적인 장치 오류 등)에만 `retryable=True`를 줍니다. 앱이 설정된 횟수까지 플러그인을 다시 띄웁니다. 잘못된 입력처럼 다시 해도 같은 실패에는 쓰지 않습니다.
+- `ctx.check_cancelled()`는 취소되었으면 `CancelledError`를 냅니다. 오래 걸리는 반복마다 부르고, `except Exception`으로 삼키지 않습니다. `CancelledError`는 `NodeError`의 하위 클래스라 `except NodeError`에도 걸리므로, 잡았다면 다시 냅니다.
+- `ctx.log(문장, "warning")`은 실행 기록에 남는 개발용 줄이고 번역하지 않습니다. 사용자가 꼭 알아야 하는 것은 로그로만 남기지 않습니다.
+
+## 예제: 단계가 둘인 노드
+
+`nodes/histogram.yaml`은 사진의 파일 크기를 세는 노드입니다.
+
+```yaml
+id: sample-cloud.histogram
+version: 1
+runtime: python
+entry: sample-cloud.histogram
+category: evaluate
+label: sample-cloud.nodes.histogram.label
+inputs:
+  images: {type: core.ImageSet, label: sample-cloud.nodes.histogram.images}
+outputs:
+  report: {type: core.File, label: sample-cloud.nodes.histogram.report}
+params:
+  bin_kb: {type: int, min: 1, max: 100000, default: 500, label: sample-cloud.nodes.histogram.bin_kb}
+```
+
+`core.ImageSet`은 폴더이고, 안의 `image_set.json`에 사진 목록이 있습니다. 사진이 이 폴더 안에 있다고 가정하지 않고 목록의 경로를 씁니다.
+
+`sample_cloud/histogram.py`:
+
+```python
+import json
+from collections import Counter
+from pathlib import Path
+
+from evova_workstation_plugin import NodeError, RunContext
+
+
+def image_paths(folder: Path, project: Path) -> list[Path]:
+    """사진 목록을 읽고, 프로젝트 기준 경로를 절대 경로로 바꿈."""
+    data = json.loads((folder / "image_set.json").read_text("utf-8"))
+    return [project / item["path"] for item in data["images"]]
+
+
+def histogram(ctx: RunContext) -> dict[str, str]:
+    bin_bytes = int(ctx.param("bin_kb", 500)) * 1024
+    root = ctx.progress
+    root.set_weights([0.9, 0.1])
+
+    images = image_paths(ctx.input_path("images"), ctx.project_dir)
+    counts: Counter[int] = Counter()
+    with root.step("sample-cloud.stages.measure", total=len(images)) as measure:
+        for image in images:
+            ctx.check_cancelled()
+            if not image.is_file():
+                raise NodeError("sample-cloud.image_missing", {"path": str(image)})
+            counts[image.stat().st_size // bin_bytes] += 1
+            measure.advance()
+
+    with root.step("sample-cloud.stages.write"):
+        report = ctx.output_path("report")
+        report.parent.mkdir(parents=True, exist_ok=True)
+        report.write_text(json.dumps(sorted(counts.items())), "utf-8")
+    ctx.log(f"사진 {len(images)}장, 구간 {len(counts)}개")
+    return {"report": str(report)}
+```
+
+`sample_cloud/worker.py`에 `from sample_cloud.histogram import histogram`을 더하고 `plugin.node("sample-cloud.histogram")(histogram)`으로 등록합니다. `locales/ko.json`에는 다음 키를 더합니다.
+
+```json
+{
+  "sample-cloud": {
+    "nodes": {
+      "histogram": {
+        "label": "사진 크기 분포",
+        "images": "사진",
+        "report": "결과",
+        "bin_kb": "구간 크기 (KB)"
+      }
+    },
+    "stages": {
+      "measure": "사진 재기 {{done}}/{{total}}",
+      "write": "결과 쓰기"
+    },
+    "errors": {
+      "image_missing": "사진을 찾을 수 없습니다: {{path}}"
+    }
+  }
+}
+```
+
+## 모델 가중치 받기
+
+모델은 패키지에 넣거나 노드가 직접 받지 않습니다. manifest에 선언하면 앱이 라이선스 동의를 받고, 받은 파일의 크기와 SHA-256을 확인합니다. 노드에는 "모델 받기" 단추가 저절로 생깁니다.
+
+```yaml
+downloads:
+  environment:                      # 환경의 크기 추정과 구성 요소의 라이선스
+    size_mb: 4900
+    licenses:
+      - component: PyTorch
+        license: BSD-3-Clause
+        url: 'https://github.com/pytorch/pytorch/blob/main/LICENSE'
+  models:
+    - id: small                     # 소문자, 숫자, _, -
+      name: sample-cloud.models.small
+      license: Apache-2.0
+      license_url: 'https://example.org/LICENSE'
+      source: 'https://example.org/model'
+      commercial_use: allowed       # allowed, research_only, unclear
+      dir: models/small-1a2b3c      # 플러그인 캐시 폴더 기준
+      files:
+        - name: model.safetensors
+          url: 'https://example.org/model/resolve/1a2b3c/model.safetensors'
+          size: 184305280
+          sha256: 0a4067b11ce1e23d5229203f11c718a823060d15a4b23fa2372a7d4b77cbbc60
+      used_by:                      # 노드와 파라미터 값이 모두 맞으면 이 모델이 필요함
+        - {node: sample-cloud.segment, params: {model: small}}
+```
+
+- 주소는 `https`이고, 내용이 바뀌지 않는 주소(커밋을 고정한 주소)를 씁니다. 같은 주소의 파일이 바뀌면 해시가 달라 받기에 실패합니다.
+- 모델 버전을 바꿀 때는 `dir`도 바꿔 옛 파일과 섞이지 않게 합니다.
+- `commercial_use`는 가중치 라이선스를 직접 확인하고 적습니다. 코드와 가중치의 라이선스는 다른 경우가 많습니다. 밝혀져 있지 않으면 `unclear`입니다. 더 알릴 것은 `note`에 번역 키로 적습니다.
+- `used_by`의 `node`는 이 플러그인의 노드여야 합니다. `params`를 비우면 그 노드는 늘 이 모델이 필요합니다.
+
+노드에서는 선언한 ID로 찾습니다. `Model.dir`은 모델 폴더이고 `Model.files`는 manifest에 적은 순서의 파일 경로입니다. 받지 않은 모델이면 `ctx.model`이 `plugin.model_missing`으로 실패하고 앱이 받기 단추를 보입니다.
+
+```python
+from pathlib import Path
+
+from evova_workstation_plugin import RunContext
+
+
+def weights(ctx: RunContext) -> Path:
+    return ctx.model(str(ctx.param("model", "small"))).files[0]
+```
+
+## "여기서 중단"과 이어 하기
+
+취소는 결과를 버리지만, "여기서 중단"은 지금까지의 결과로 노드를 성공으로 끝냅니다. 노드 YAML에 `commands`를 적은 노드만 받고, 권한에 `commands`가 필요합니다.
+
+```yaml
+preview_view: core.train_preview
+commands:
+  stop_early: {}
+```
+
+`stop_early`는 앱이 정한 이름이고 `ctx.stop_requested`로만 알 수 있습니다. 앱의 학습 미리보기(`core.train_preview`)에는 이 단추가 이미 있습니다.
+
+```python
+from pathlib import Path
+
+from evova_workstation_plugin import RunContext
+
+SNAPSHOT_EVERY = 1000
+CHECKPOINT_EVERY = 5000
+
+
+class Trainer:
+    """실제 학습기 대신 쓰는 자리임."""
+
+    def step(self) -> float:
+        return 0.0
+
+    def load(self, path: Path) -> None: ...
+
+    def save(self, path: Path) -> None:
+        path.write_bytes(b"state")
+
+    def export_ply(self, path: Path) -> None:
+        path.write_bytes(b"ply\n")
+
+
+def train(ctx: RunContext) -> dict[str, str]:
+    total = int(ctx.param("iterations", 30000))
+    trainer = Trainer()
+    start = 0
+    if ctx.resume is not None:
+        trainer.load(ctx.resume.checkpoint)
+        start = ctx.resume.iteration
+
+    checkpoint = ctx.work_dir / "checkpoint.pt"
+
+    def save(iteration: int) -> None:
+        # 다 쓴 파일만 알리도록 다른 이름으로 쓴 뒤 바꿈.
+        partial = checkpoint.with_suffix(".partial")
+        trainer.save(partial)
+        partial.replace(checkpoint)
+        ctx.checkpoint(checkpoint, iteration)
+
+    ctx.progress.set_label("sample-cloud.stages.train")
+    ctx.progress.set_total(total)
+    ctx.progress.set_done(start)
+    view = ctx.view()
+    losses: list[float] = []
+    for iteration in range(start + 1, total + 1):
+        ctx.check_cancelled()
+        losses.append(trainer.step())
+        ctx.progress.set_done(iteration)
+        if iteration % max(total // 100, 1) == 0 or iteration == total:
+            view.plot("loss", iteration, sum(losses) / len(losses), series="loss")
+            losses.clear()
+        if ctx.stop_requested and iteration < total:
+            save(iteration)
+            ctx.finish_early(iteration, total)
+            break
+        if iteration % SNAPSHOT_EVERY == 0 and iteration < total:
+            snapshot = ctx.snapshot_dir / f"{iteration:06d}.ply"
+            trainer.export_ply(snapshot)
+            ctx.snapshot(snapshot, iteration, total)
+        if iteration % CHECKPOINT_EVERY == 0 and iteration < total:
+            save(iteration)
+
+    model = ctx.output_path("model")
+    model.parent.mkdir(parents=True, exist_ok=True)
+    trainer.export_ply(model)
+    return {"model": str(model)}
+```
+
+- 멈춘 결과는 끝까지 마친 결과와 다른 것으로 캐시됩니다. 같은 그래프를 다시 실행하면 마지막에 알린 체크포인트가 `ctx.resume`으로 들어와 남은 반복을 이어 갑니다. 파라미터를 바꾸면 처음부터 다시 합니다.
+- `ctx.resume`은 앱이 죽은 플러그인을 다시 띄웠을 때도 들어옵니다. 그래서 체크포인트는 중단할 때만이 아니라 중간에도 알립니다.
+- 체크포인트는 **작업 폴더(`ctx.work_dir`) 안의 파일 하나**여야 합니다. 폴더를 알리면 "여기서 중단" 뒤에 이어 갈 수 없습니다. 여러 파일이면 하나로 묶습니다.
+- `ctx.finish_early`를 부르지 않고 일찍 끝내면 다 마친 결과로 캐시되어, 다시 실행해도 이어 가지 않습니다.
+- 체크포인트에는 옵티마이저와 난수 상태처럼 이어 가는 데 필요한 것을 모두 담습니다.
+
+## 만드는 중의 결과 보이기
+
+- 학습 노드는 `ctx.snapshot(path, iteration, total)`을 씁니다. PLY를 `ctx.snapshot_dir` 안에 다 쓴 뒤 알리면 미리보기의 뷰포트에 나타납니다. 다른 폴더의 파일은 무시합니다. 스냅샷은 최근 2개만 남으므로 다른 용도로 다시 읽지 않습니다.
+- 그 밖의 노드는 `view = ctx.view()`의 `view.set_splats(ply)`(3DGS)나 `view.set_sparse(folder)`(COLMAP 모델 폴더)로 자기 뷰의 뷰포트에 보입니다. 파일은 `ctx.work_dir`처럼 프로젝트 안에 있어야 하고, 보낸 뒤 바로 고치거나 지우지 않습니다. 반복마다가 아니라 몇 초 간격으로 보냅니다.
+- pycolmap의 증분식 매핑은 `SparseSnapshots`가 다 쓴 스냅샷만 골라 보냅니다. 폴더를 `ctx.snapshot_dir` 아래에 만들고 매핑 콜백마다 `poll`을 부릅니다. 이 도우미는 자기 폴더의 오래된 스냅샷을 지우므로 다른 파일을 함께 두지 않습니다.
+
+```python
+from evova_workstation_plugin import RunContext, SparseSnapshots
+
+
+def map_images(ctx: RunContext, image_count: int) -> None:
+    snapshots = SparseSnapshots(ctx.snapshot_dir / "mapping")
+    view = ctx.view()
+    options: dict[str, object] = {
+        "snapshot_path": str(ctx.ascii_path(snapshots.directory)),
+        "snapshot_frames_freq": SparseSnapshots.frames_per_snapshot(image_count),
+    }
+
+    def on_image_registered() -> None:
+        ctx.check_cancelled()
+        snapshots.poll(view)
+
+    run_mapping(options, on_image_registered)
+    snapshots.poll(view, finished=True)
+
+
+def run_mapping(options: dict[str, object], callback: object) -> None:
+    """pycolmap 매핑을 부르는 자리임."""
+```
+
+- 사용자가 누르는 단추는 뷰의 `button` 위젯과 노드의 `commands`로 만듭니다. `stop_early`가 아닌 이름은 `ctx.poll_commands()`가 받은 순서대로 돌려줍니다.
+
+## Windows의 한글 경로
+
+pycolmap처럼 경로를 시스템 코드 페이지로 푸는 C, C++ 라이브러리는 프로젝트 경로에 한글이 있으면 파일을 열지 못합니다. 이런 라이브러리에 넘기는 경로는 `ctx.ascii_path(path)`로 바꿉니다.
+
+```python
+database = str(ctx.ascii_path(ctx.work_dir / "database.db"))   # C++ 라이브러리에 넘기는 경로
+report = ctx.output_path("report")                              # Python에서 여는 경로는 그대로
+```
+
+- 프로젝트, 작업, 입력, 출력, 캐시 폴더 아래의 경로를 바꿉니다. 바꿀 필요가 없으면(다른 OS, ASCII 경로) 받은 경로를 그대로 돌려주므로 OS를 확인하지 않고 늘 부릅니다.
+- 폴더만 바꾸고 파일 이름은 바꾸지 않습니다. 앱의 사진 가져오기는 이름에 ASCII가 아닌 글자가 있는 사진을 ASCII 이름의 사본으로 넘깁니다. 노드가 직접 만드는 파일도 이런 라이브러리가 읽는다면 ASCII 이름으로 씁니다.
+- 노드가 돌려주는 출력 경로에는 쓰지 않습니다.
+- 개발 PC가 Linux나 macOS면 드러나지 않습니다. Windows에서 한글이 든 프로젝트 폴더로 한 번 실행해 확인합니다.

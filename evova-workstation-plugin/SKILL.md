@@ -1,6 +1,6 @@
 ---
 name: evova-workstation-plugin
-description: Create, update or review an evova-workstation plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers, document editors and their Add menu items, status line items, file type icons and file views, scene tool tabs, parameter migrations, validators, compatibility probes, renderer integration, localizations and installation sources.
+description: Create, update or review an evova-workstation plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers with progress reporting, error codes, model downloads and stop/resume, converters, external tools, preview views, document editors and their Add menu items, status line items, file type icons and file views, scene tool tabs, parameter migrations, validators, compatibility probes, renderer integration, localizations and installation sources.
 ---
 
 # evova-workstation 플러그인 작성
@@ -52,7 +52,7 @@ runtime:
 ## 그래프와 데이터
 
 1. `nodes/*.yaml`에서 노드 ID, 정수 버전, `runtime: python`, `entry`, 포트와 파라미터를 선언합니다. `entry`와 Python의 `@plugin.node(...)`에 같은 이름을 씁니다. 포트와 기본 입력 위젯은 정적 선언으로 결정됩니다.
-2. `from evova_workstation_plugin import Plugin`과 `plugin = Plugin()`으로 등록합니다. 실행 함수에서 `ctx.input_path(port)`, `ctx.output_path(port)`, `ctx.param(name)`을 사용합니다. 호스트가 지정한 출력 폴더 안에서만 결과를 만들고 긴 반복 중 `ctx.cancelled`를 확인합니다.
+2. `from evova_workstation_plugin import Plugin`과 `plugin = Plugin()`으로 등록합니다. 실행 함수에서 `ctx.input_path(port)`, `ctx.output_path(port)`, `ctx.param(name)`을 사용합니다. 호스트가 지정한 출력 폴더 안에서만 결과를 만들고 긴 반복 중 `ctx.check_cancelled()`를 부릅니다. 진행, 실패, 모델 받기, "여기서 중단"과 이어 하기, Windows의 한글 경로는 [실행 중인 노드](references/node-runtime.md)를 따릅니다.
 3. 기존 타입으로 계약을 표현할 수 있으면 해당 ID를 사용합니다. 다른 패키지 타입도 참조할 수 있습니다. 새 타입은 자신의 ID 아래에 정의하고 외부 공급자는 `plugin.depends`로 선언합니다.
    - 3DGS 결과를 내는 노드는 출력 타입을 `core.GaussianModel`(PLY), `core.GaussianCompressedPly`, `core.GaussianSpz`, `core.GaussianSog`, `core.GaussianGltf`, `core.GaussianUsd` 중 하나로 선언합니다. 이 타입의 출력은 실행이 끝나면 앱 탐색기의 가상 에셋 목록에 나타나고, 사용자가 복사 없이 USD 씬에 넣습니다. 씬은 기본으로 그 노드의 가장 최근 결과를 따르므로, 같은 입력과 파라미터에서 같은 파일을 내도록(캐시 키 규칙) 작성합니다.
 4. 사용자에게 보여 줄 이름과 설명, 매개변수와 오류는 번역 키로 둡니다. `locales/ko.json`과 `locales/en.json`은 플러그인 ID를 최상위 키로 둡니다. 예를 들어 노드의 `label: sample-cloud.nodes.convert.label`은 해당 ID 아래의 `nodes.convert.label`을 참조합니다. 앱이 관리하는 `plugins.catalog` 접두어를 중복해서 넣지 않습니다.
@@ -66,6 +66,8 @@ dependency_versions:
 ```
 
 ### 파라미터와 캐시 키
+
+파라미터 타입, 포트의 `requires`와 `tags`, 앱이 제공하는 타입의 저장 형태, 새 타입, 변환기, 외부 도구 노드, 뷰 위젯의 전체 목록은 [선언 참고](references/declarations.md)에 있습니다.
 
 - 호스트는 노드 ID와 `version`, 플러그인 버전, 입력 결과의 해시, 기본값까지 채운 파라미터 전체로 캐시 키를 만듭니다. 같은 키의 결과가 있으면 다시 실행하지 않습니다. Python 노드는 잠금 파일 해시도 키에 들어갑니다.
 - 같은 입력과 파라미터에서 결과가 달라지도록 코드를 바꿨다면 노드 `version`을 올립니다. 플러그인 버전을 올려 배포하면 그 플러그인의 모든 결과가 다시 실행되지만, 노드 버전은 어느 노드의 결과가 바뀌었는지 기록하는 값이므로 함께 올립니다.
@@ -122,7 +124,7 @@ def masks(ctx):
 
 ### 진행과 지표 보내기
 
-- 미리보기 뷰(노드의 `preview_view`)에는 `view = ctx.view()`로 보냅니다. 진행은 `view.progress(위젯, 0~1)`, 수치 하나는 `view.metric(위젯, 값)`, 손실처럼 반복마다 쌓이는 값은 `view.plot(위젯, 반복, 값, series=...)`를 씁니다.
+- 미리보기 뷰(노드의 `preview_view`)에는 `view = ctx.view()`로 보냅니다. 노드의 진행은 뷰가 아니라 `ctx.progress`로 알립니다. 노드 아래의 진행 띠와 뷰의 `progress` 위젯이 이 값을 함께 보입니다([실행 중인 노드](references/node-runtime.md)). 수치 하나는 `view.metric(위젯, 값)`, 손실처럼 반복마다 쌓이는 값은 `view.plot(위젯, 반복, 값, series=...)`를 씁니다.
 - `ctx.metrics(반복, {이름: 값})`는 결과의 품질 지표(PSNR, SSIM 등)에만 씁니다. 호스트는 마지막으로 받은 값을 노드 결과의 지표로 기록하므로, 손실을 여기로 보내면 품질 지표를 덮어씁니다.
 - 3DGS 학습 노드는 학습에 쓴 사진을 선언하면 학습 미리보기 탭에서 사진마다 그 시점의 렌더와 실제 사진을 비교할 수 있습니다. 노드가 왜곡을 편 COLMAP 모델(`colmap.Sparse`)을 받고, 결과 PLY가 그 모델과 같은 월드 좌표이면 됩니다. 노드 YAML에 아래처럼 적고 `preview_view: core.train_preview`를 쓰면, 호스트가 노드를 시작할 때(캐시에서 올 때도) 사진 목록을 보내므로 코드는 필요 없습니다. 평가 사진은 이름 순서로 둔 사진 중 0번부터 그 간격의 사진이며, 학습기가 실제로 빼는 사진과 같은 규칙이어야 합니다.
 
@@ -161,7 +163,7 @@ def check_summary(ctx):
 - 새로 배포할 때는 버전을 올립니다. 같은 버전이라도 코드가 바뀌면 해시가 달라져 다시 승인이 필요합니다. 자동 확인이 필요 없으면 업데이트 선언은 생략합니다.
 - 패키지를 전달할 때는 설치 주소, 필요한 환경과 권한, 실행 예시, 검증한 앱 버전과 남은 제한을 기록합니다. 테스트할 수 있으면 새 환경의 등록, 취소, 잘못된 출력, 캐시 재사용과 사용자 요청 정밀 검사를 구분해 확인합니다.
 
-새 패키지를 만들 때는 [노드, 타입, 검사 예제와 배포 절차](references/package.md)를 참고합니다. 렌더링과 진행 화면의 경계도 같은 문서에서 확인할 수 있습니다.
+새 패키지를 만들 때는 [노드, 타입, 검사 예제와 배포 절차](references/package.md)를 참고합니다. 노드가 실행 중에 앱과 주고받는 것은 [실행 중인 노드](references/node-runtime.md), YAML 필드와 값의 목록은 [선언 참고](references/declarations.md)에 있습니다. 렌더링과 진행 화면의 경계도 같은 문서에서 확인할 수 있습니다.
 
 프로젝트 문서 편집기를 만들거나 기존 노드의 파라미터 이름을 바꾸려면 [편집기와 이관 예제](references/editor.md)를 확인합니다. 대상 앱이 이 기능을 지원하는지 확인하고, 설치 전 사용자가 실행 코드와 권한을 검토할 수 있게 설명합니다.
 
