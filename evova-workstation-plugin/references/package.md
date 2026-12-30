@@ -38,12 +38,32 @@ version: 1
 runtime: python
 entry: sample-cloud.create
 category: preprocess
+tags: [count]
 label: sample-cloud.create
 outputs:
   result: {type: sample-cloud.Count, label: sample-cloud.count}
 params:
   count: {type: int, min: 1, max: 1000, default: 3, label: sample-cloud.count}
 ```
+
+`category`는 앱이 정한 목록에서 고릅니다. 작업 흐름의 단계를 나타내며, 노드 목록의 묶음과 제목 막대 색에만 쓰입니다.
+
+| 값 | 들어가는 것 |
+|---|---|
+| `input` | 사진, 동영상 같은 원본 가져오기 |
+| `preprocess` | 마스크, 색 보정, 사진 고르기 |
+| `sfm` | 카메라 위치 추정, 특징점 매칭 |
+| `train` | 3DGS 등 장면 학습 |
+| `postprocess` | 학습 결과 정리, 압축, 메시 추출 |
+| `evaluate` | 품질 측정, 결과 비교 |
+| `convert` | 형식 변환 (변환기는 앱이 자동으로 이 값을 씁니다) |
+| `preview` | 결과를 보기만 하는 노드 |
+| `output` | 저장, 내보내기 |
+| `other` | 위에 없는 것 |
+
+목록에 없는 값도 오류가 아니며 "기타"에 보입니다. 맞는 분류가 없으면 `other` 대신 바라는 이름(예: `simulation`)을 적어 둡니다. 앱이 나중에 그 분류를 더하면 플러그인을 고치지 않아도 옮겨집니다.
+
+`tags`는 선택 사항이고, 사용자가 노드를 찾을 때만 쓰는 낱말 목록입니다. 번역하지 않으므로 필요하면 한국어와 영어를 함께 적습니다. 빈 낱말은 오류입니다. 세그멘테이션, 깊이 추정처럼 분류보다 자세한 구분을 여기에 적습니다.
 
 `sample_cloud/__init__.py`는 빈 파일로 두고 `sample_cloud/worker.py`에 진입점을 작성합니다.
 
