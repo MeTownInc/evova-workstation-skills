@@ -44,7 +44,7 @@ file_views:
 |---|---|---|
 | 화면 → 앱 | `{type: 'ready'}` | 스크립트를 읽은 뒤 한 번 보냅니다. |
 | 앱 → 화면 | `{type: 'init', file: {name, path, editable}, language, theme}` | `editable`은 `edits: true`이고 프로젝트가 읽기 전용이 아닐 때 참입니다. |
-| 앱 → 화면 | `{type: 'content', bytes}` | 파일 내용 `ArrayBuffer`이며, 파일이 없으면 `null`입니다. 쓰기, 실행 취소, 다시 실행 뒤에도 다시 옵니다. `content: bytes`(기본) 화면에만 옵니다. |
+| 앱 → 화면 | `{type: 'content', bytes}` | 파일 내용 `ArrayBuffer`이며, 파일이 없거나 256 MiB보다 크면 `null`입니다. 쓰기, 실행 취소, 다시 실행 뒤에도 다시 옵니다. `content: bytes`(기본) 화면에만 옵니다. |
 | 앱 → 화면 | `{type: 'stream', url, size}` | `content: url` 화면에 `content` 대신 옵니다. `url`은 그 파일만 읽는 읽기 전용 주소이고 파일이 없으면 `null`, `size`는 바이트 수입니다. |
 | 앱 → 화면 | `{type: 'active', active}` | 탭이 보이는지입니다. 고르지 않은 탭도 화면이 남아 있으므로, 소리나 애니메이션은 `false`일 때 멈춥니다. |
 | 앱 → 화면 | `{type: 'theme', theme}` | `theme.vars`는 `--color-surface` 같은 CSS 사용자 속성의 지금 값입니다. 색, 간격, 반지름, 크기, 글꼴 토큰이 들어 있습니다. |
