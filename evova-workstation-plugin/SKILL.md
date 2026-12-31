@@ -42,7 +42,7 @@ runtime:
 - 플러그인 폴더에서 `uv add --dev evova-workstation-plugin==0.1.0`으로 SDK를 받으면 자동 완성, 타입 검사와 단위 테스트를 쓸 수 있습니다. 앱은 환경을 만들 때 개발 의존성을 설치하지 않고, 실행할 때는 앱에 든 SDK를 넣습니다. 그래서 개발용으로 받은 버전은 사용자 PC의 실행에 영향을 주지 않습니다.
 - `runtime.sdk`에는 필요한 최소 SDK 버전을 `0.1.0` 형식으로 적습니다. Python 런타임의 필수 항목이며 범위나 프리릴리스는 쓸 수 없습니다. 앱에 든 SDK가 이보다 낮으면 앱은 플러그인을 켜지 않고 앱을 업데이트하라고 알립니다(`plugin.sdk_too_old`).
 - 개발용으로 받는 SDK는 `runtime.sdk`와 같은 버전으로 맞춥니다. 더 새 SDK로 개발하면 선언한 버전에 없는 API를 써도 타입 검사가 찾지 못합니다. 개발용 연결에서는 앱이 `uv.lock`을 보고 경고합니다(`plugin.sdk_declared_lower`).
-- PyPI에서 SDK를 찾을 수 없으면(첫 배포 전) 앱이 풀어 둔 사본으로 타입 검사와 테스트를 합니다. Windows는 `%LOCALAPPDATA%\evova-workstation\cache\python-sdk\<내용 해시>\`, Linux는 `${XDG_CACHE_HOME:-~/.cache}/evova-workstation/python-sdk/<내용 해시>/`이고, 이 폴더를 pyright의 `extraPaths`와 pytest의 `pythonpath`에 넣습니다. 이때는 `pyproject.toml`에 SDK를 적지 않습니다. 받을 수 없는 의존성이 있으면 `uv lock`이 실패합니다.
+- PyPI에 접속할 수 없는 PC에서는 앱이 풀어 둔 사본으로 타입 검사와 테스트를 합니다. Windows는 `%LOCALAPPDATA%\evova-workstation\cache\python-sdk\<내용 해시>\`, Linux는 `${XDG_CACHE_HOME:-~/.cache}/evova-workstation/python-sdk/<내용 해시>/`이고, 이 폴더를 pyright의 `extraPaths`와 pytest의 `pythonpath`에 넣습니다. 이때는 `pyproject.toml`에 SDK를 적지 않습니다. 받을 수 없는 의존성이 있으면 `uv lock`이 실패합니다.
 - 공개 API는 `evova_workstation_plugin`에서 바로 가져올 수 있는 이름입니다. 하위 모듈의 나머지는 예고 없이 바뀔 수 있으므로 쓰지 않습니다.
 - 기능이 더해지면 SDK 버전만 오르고 기존 플러그인은 그대로 동작합니다. 기존 기능이 없어지거나 바뀌면 `plugin.api_version`이 요구하는 호스트 API 판도 오르므로, 새 판에 맞춰 플러그인을 고쳐 배포합니다.
 
