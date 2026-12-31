@@ -18,7 +18,7 @@ label: sample-train.nodes.train.label
 inputs:
   sparse:
     type: colmap.Sparse
-    requires: {camera_model: [PINHOLE, SIMPLE_PINHOLE]}
+    requires: {camera_model: [PINHOLE, SIMPLE_PINHOLE], undistorted: ['true']}
     label: sample-train.nodes.train.sparse
 outputs:
   model: {type: core.GaussianModel, schema: std3dgs, label: sample-train.nodes.train.model}
@@ -28,6 +28,7 @@ params:
 ```
 
 - `eval_split`은 이름 순서로 0번부터 그 간격의 사진을 평가 사진으로 봅니다. 학습기의 나누는 규칙이 다르면 앱이 다른 사진에 "평가"를 표시하므로 맞춥니다.
+- 핀홀 카메라만 다루는 학습기는 `requires`에 `undistorted: ['true']`도 적습니다. SfM 노드는 카메라 모델이 파라미터에 따라 달라져 `camera_model` 태그를 밝히지 않으므로, `camera_model`만 적으면 왜곡을 펴지 않은 결과가 그대로 이어지고 실행할 때에야 실패합니다. `undistorted`가 있으면 앱이 연결할 때 왜곡 보정 노드를 넣을지 묻습니다. 왜곡 모델을 직접 다루는 학습기는 적지 않습니다.
 - 결과 PLY의 좌표는 SfM 결과와 같아야 합니다. 학습기가 장면을 옮기거나 크기를 바꾸면 저장할 때 되돌립니다.
 
 ## 사진과 카메라 읽기
