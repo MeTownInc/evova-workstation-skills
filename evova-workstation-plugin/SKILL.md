@@ -1,6 +1,6 @@
 ---
 name: evova-workstation-plugin
-description: Create, update or review an evova-workstation plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers with progress reporting, error codes, model downloads and stop/resume, converters, external tools, preview views, document editors and their Add menu items, status line items, file type icons and file views, scene tool tabs, parameter migrations, validators, compatibility probes, renderer integration, localizations and installation sources.
+description: Create, update or review an evova-workstation plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers with progress reporting, error codes, model downloads and stop/resume, 3DGS training nodes with CUDA extensions, converters, external tools, preview views, document editors and their Add menu items, status line items, file type icons and file views, scene tool tabs, parameter migrations, validators, compatibility probes, Slang splat renderers, localizations and installation sources.
 ---
 
 # evova-workstation 플러그인 작성
@@ -35,19 +35,20 @@ runtime:
 - Python 의존성은 패키지의 `pyproject.toml`과 `uv.lock`으로 관리합니다. SDK는 앱이 워커에 제공하므로 `[project] dependencies`에 적지 않고, 개발 의존성으로만 받습니다(아래 "SDK와 앱 버전"). `.venv`, 개발 캐시, 학습 데이터와 모델 가중치를 배포 파일에서 제외합니다.
 - 앱은 `uv.lock`으로 설치본마다 Python 환경을 한 번 만듭니다. 여러 창이나 프로젝트가 같은 환경이나 같은 모델을 요청해도 한 번만 만들거나 받고, 모두 같은 진행과 결과를 봅니다. 환경을 만드는 동안 그 플러그인의 노드를 실행하면 실패하지 않고 환경이 끝날 때까지 기다렸다가 시작합니다. 사용 중인 패키지와 캐시는 다음처럼 막힙니다. 그 판의 환경을 만드는 중이면 패키지를 지우거나 업데이트할 수 없습니다(`plugin.in_use_env`). 그 플러그인의 모델을 받는 중이면 패키지를 지울 수 없습니다(`plugin.in_use_model`). 노드가 어느 프로젝트에서든 실행 중이면 패키지를 지우거나 업데이트할 수 없고, 다 만든 환경을 다시 만들 수도 없습니다(`plugin.in_use_run`). 모델을 받는 중에는 그 모델이나 플러그인 캐시를 지울 수 없습니다(`plugin.model_busy`). 앱 밖에서 띄운 다른 프로세스가 같은 환경을 만들거나 같은 모델을 받고 있으면 시작하지 않고 `plugin.env_busy`나 `plugin.model_busy`로 알립니다. 그 프로세스가 그 판의 환경을 만드는 중이면 패키지 지우기도 `plugin.env_busy`로 막힙니다. 플러그인 캐시를 지워도 캐시 폴더의 `.downloads/` 안에 있는 `.lock` 파일은 남습니다. 플러그인 코드는 이 폴더의 파일을 지우지 않습니다. 개발 중 새 판을 설치하거나 환경을 다시 만들어 시험할 때는 실행을 먼저 끝냅니다. 개발용으로 연결한 폴더는 복사하지 않고 그대로 쓰지만, 앱의 Python 환경은 그 폴더의 `.venv`가 아니라 앱 캐시 폴더(`dev-envs/<id>-<연결 경로 해시>/`)에 따로 만듭니다. 그래서 직접 `uv sync`로 만든 `.venv`와 dev 의존성은 앱이 건드리지 않고, 앱 환경은 늘 `uv.lock`과 manifest의 Python 판 그대로입니다. 앱은 설치하거나 연결할 때 환경을 만들지 않습니다. 사용자가 그 플러그인의 노드에서 "환경 받기"나 "모델 받기"를 눌러야 만들고, 노드가 없는 플러그인은 편집기를 열거나 상태 표시줄 항목을 눌러, 진단을 기다리는 플러그인은 플러그인 창 권한 탭의 진단 자리에서 "환경 받기"를 누릅니다. 플러그인 창은 환경과 받은 모델을 보여 주고 지우기만 합니다. `uv.lock`을 바꾸면 환경이 lockfile과 맞지 않는 상태가 되어 같은 곳에 다시 "환경 받기"가 뜹니다. 개발용 연결의 권한 승인은 연결 폴더로 기억하므로 코드를 고쳐도 다시 승인하지 않고, 새 권한을 선언했을 때만 그 권한을 다시 묻습니다. 설치한 패키지는 내용이 바뀌면 다시 승인해야 합니다.
 - 모듈을 가져올 때는 등록만 합니다. 대용량 라이브러리 로딩과 GPU 초기화는 실제로 필요한 함수에서 처리합니다. 제어 통신은 SDK에 맡깁니다. 별도 CLI를 실행한다면 취소 시 자식도 정리합니다.
-- OS와 GPU 요구 조건은 `requirements`에 선언합니다. 실제 실행 검사가 필요한 패키지는 `requirements.diagnostic: true`와 `@plugin.compatibility`를 사용합니다. 인자 없는 함수가 제한 시간 안에 참을 반환해야 합니다. 진단은 사용자가 동의한 뒤 실행되므로 설치나 다운로드를 몰래 수행하지 않습니다.
+- OS와 GPU 요구 조건은 `requirements`에 선언합니다. NVIDIA GPU가 필요하면 `backend: [cuda]`와 함께 `cuda`(드라이버가 지원해야 하는 CUDA 버전), `min_compute_capability`, `min_vram_gb`를 적습니다. 요구 조건은 패키지 전체에 하나이므로, 학습 노드와 렌더러를 함께 넣은 패키지는 렌더러도 그 GPU에서만 켜집니다. 실제 실행 검사가 필요한 패키지는 `requirements.diagnostic: true`와 `@plugin.compatibility`를 사용합니다. 인자 없는 함수가 제한 시간 안에 참을 반환해야 합니다. 진단은 사용자가 동의한 뒤 실행되므로 설치나 다운로드를 몰래 수행하지 않습니다.
 
 ### SDK와 앱 버전
 
 - 플러그인 폴더에서 `uv add --dev evova-workstation-plugin==0.1.0`으로 SDK를 받으면 자동 완성, 타입 검사와 단위 테스트를 쓸 수 있습니다. 앱은 환경을 만들 때 개발 의존성을 설치하지 않고, 실행할 때는 앱에 든 SDK를 넣습니다. 그래서 개발용으로 받은 버전은 사용자 PC의 실행에 영향을 주지 않습니다.
 - `runtime.sdk`에는 필요한 최소 SDK 버전을 `0.1.0` 형식으로 적습니다. Python 런타임의 필수 항목이며 범위나 프리릴리스는 쓸 수 없습니다. 앱에 든 SDK가 이보다 낮으면 앱은 플러그인을 켜지 않고 앱을 업데이트하라고 알립니다(`plugin.sdk_too_old`).
 - 개발용으로 받는 SDK는 `runtime.sdk`와 같은 버전으로 맞춥니다. 더 새 SDK로 개발하면 선언한 버전에 없는 API를 써도 타입 검사가 찾지 못합니다. 개발용 연결에서는 앱이 `uv.lock`을 보고 경고합니다(`plugin.sdk_declared_lower`).
+- PyPI에서 SDK를 찾을 수 없으면(첫 배포 전) 앱이 풀어 둔 사본으로 타입 검사와 테스트를 합니다. Windows는 `%LOCALAPPDATA%\evova-workstation\cache\python-sdk\<내용 해시>\`, Linux는 `${XDG_CACHE_HOME:-~/.cache}/evova-workstation/python-sdk/<내용 해시>/`이고, 이 폴더를 pyright의 `extraPaths`와 pytest의 `pythonpath`에 넣습니다. 이때는 `pyproject.toml`에 SDK를 적지 않습니다. 받을 수 없는 의존성이 있으면 `uv lock`이 실패합니다.
 - 공개 API는 `evova_workstation_plugin`에서 바로 가져올 수 있는 이름입니다. 하위 모듈의 나머지는 예고 없이 바뀔 수 있으므로 쓰지 않습니다.
 - 기능이 더해지면 SDK 버전만 오르고 기존 플러그인은 그대로 동작합니다. 기존 기능이 없어지거나 바뀌면 `plugin.api_version`이 요구하는 호스트 API 판도 오르므로, 새 판에 맞춰 플러그인을 고쳐 배포합니다.
 
 | 앱 | SDK |
 |---|---|
-| 개발 중 (첫 릴리스 전) | 0.1.1 |
+| 개발 중 (첫 릴리스 전) | 0.2.0 |
 
 ## 그래프와 데이터
 
@@ -139,6 +140,7 @@ training_views:
 - 학습 노드가 아니어도 됩니다. 결과를 보이는 노드가 `colmap.Sparse` 선택 입력(`optional: true`)을 두고 `training_views.cameras`로 가리키면, 그 입력을 이었을 때만 목록이 채워집니다. 앱의 3DGS 결과 미리보기 노드(`core.preview_gaussians`)가 이 방식이며, 기본 뷰 `core.gaussians_preview`에도 `training_views` 위젯이 있습니다.
 - 뷰포트 위젯이 있는 미리보기는 기본으로 장면을 바로 세워 보입니다. 앱은 노드가 **입력으로 직접 받은** `colmap.Sparse`의 카메라로 위쪽과 바닥을 추정하므로, 노드가 따로 보낼 것은 없습니다. 앞쪽 노드의 SfM 결과를 찾아 쓰지는 않아, 이 입력이 없으면 프로젝트 좌표계로 보입니다. 3DGS만 받는 노드의 미리보기도 바로 세우려면 `colmap.Sparse`를 선택 입력으로 두세요. 보기만 바뀌고 노드가 낸 파일은 그대로입니다. 그래서 3DGS와 `colmap.Sparse`는 받은 SfM 모델의 좌표 그대로 내세요. 노드가 좌표를 돌리거나 옮겨 내면 미리보기의 방향이 어긋나며, 사용자가 뷰의 좌표계 메뉴에서 직접 골라야 합니다.
 - 노드가 내는 `core.ImageSet` 폴더에 `image_set.json` 옆으로 `rig.json`(한 rig의 여러 센서로 같은 순간에 찍은 사진임을 알리는 파일)이 있고 사진 목록과 맞으면, 기본 사진 미리보기와 사진 미리보기 노드가 코드 없이 "격자"(줄은 프레임, 칸은 센서)와 "방향 배치"(한 프레임의 사진을 센서 방향에 맞춰 펼친 그림 위에 놓음) 보기를 함께 보입니다. 센서마다 `yaw_deg`, `pitch_deg`(도)를 적어 두세요. 없으면 `cam_from_rig` 회전에서 방향을 구합니다. 파일이 깨졌거나 목록과 맞지 않으면 무시하고 평범한 사진 목록으로 보입니다.
+- 3DGS 학습 노드는 이 규칙대로 보내 주는 `TrainingReport`를 씁니다([3DGS 학습 노드](references/training.md)).
 - 반복마다 보내지 말고 구간 평균을 일정 간격으로 보냅니다. 예를 들어 전체 반복의 1/100마다와 마지막 반복에 보냅니다. "여기서 중단"을 지원하는 노드는 결과로 남긴 반복 이후에 잰 지표를 결과에 남기지 않습니다.
 
 타입의 내부 형식까지 검사한다면 `types/*.yaml`의 `validator: plugin:summary`와 같은 이름을 등록합니다. 해당 패키지 권한에 `types`와 `validators`를 포함합니다. 아래 코드는 빈 파일을 거부하는 계약의 예입니다.
@@ -155,7 +157,7 @@ def check_summary(ctx):
 
 ## 설치와 전달
 
-- Slang 렌더러만 제공하는 패키지는 `renderer`에 인터페이스와 셰이더 경로, 진입점, 속성 및 파라미터를 선언하고 `shaders` 권한을 검토합니다. 대상 앱과 맞는 렌더러 예제가 있어야 세부 인터페이스를 확정할 수 있습니다.
+- Slang 렌더러는 `renderer`에 인터페이스와 셰이더 경로, 진입점, 속성 및 파라미터를 선언하고 `shaders` 권한을 검토합니다. 필드 전체와 셰이더 예제는 [렌더러 참고](references/renderer.md)에 있습니다.
   - 조명을 읽는 렌더러(인터페이스 3판의 `per_splat`, `per_pixel`)는 `shadeScene`이 돌려주는 색을 씁니다. 이 색에는 라이트 목록, 고른 주변광과 주변광에 붙은 HDR 환경 맵의 split-sum 조명이 모두 들어 있으므로, 환경 맵을 따로 읽지 않아도 됩니다. `lighting().environment`가 `ENVIRONMENT_CUBE`면 환경 맵이 켜진 것이고, 환경 맵 텍스처와 기울기는 셰이더가 직접 다루지 않습니다(재질 값에 대한 기울기만 흐릅니다).
 - 로컬 폴더는 `dir+file:./sample-cloud`, 아카이브는 `archive+file:./sample-cloud.zip`, Git은 `git+https://example.org/team/cloud.git@v1#plugins/sample-cloud`처럼 지정합니다. ZIP 또는 TAR 안의 상대 경로, manifest 위치와 링크를 확인합니다.
 - 패키지 맨 위에 `README.md`를 두면 플러그인 창의 개요 탭에 보입니다. 선택 사항이며, 앞 16KB만 허용한 Markdown 요소로 보입니다. 원본 저장소, 논문, 참고한 구현의 링크와 사용법은 여기에 적습니다. `plugin.homepage`는 플러그인 자체의 페이지에만 씁니다. 링크는 사용자의 기본 브라우저에서 열립니다.
@@ -164,6 +166,8 @@ def check_summary(ctx):
 - 패키지를 전달할 때는 설치 주소, 필요한 환경과 권한, 실행 예시, 검증한 앱 버전과 남은 제한을 기록합니다. 테스트할 수 있으면 새 환경의 등록, 취소, 잘못된 출력, 캐시 재사용과 사용자 요청 정밀 검사를 구분해 확인합니다.
 
 새 패키지를 만들 때는 [노드, 타입, 검사 예제와 배포 절차](references/package.md)를 참고합니다. 노드가 실행 중에 앱과 주고받는 것은 [실행 중인 노드](references/node-runtime.md), YAML 필드와 값의 목록은 [선언 참고](references/declarations.md)에 있습니다. 렌더링과 진행 화면의 경계도 같은 문서에서 확인할 수 있습니다.
+
+3DGS를 학습하는 노드를 만들거나, CUDA 확장을 실행할 때 컴파일하거나, 학습 노드와 전용 렌더러를 한 패키지로 내려면 [3DGS 학습 노드](references/training.md)를 확인합니다. splat을 그리는 셰이더를 만들려면 [렌더러 참고](references/renderer.md)를 확인합니다.
 
 프로젝트 문서 편집기를 만들거나 기존 노드의 파라미터 이름을 바꾸려면 [편집기와 이관 예제](references/editor.md)를 확인합니다. 대상 앱이 이 기능을 지원하는지 확인하고, 설치 전 사용자가 실행 코드와 권한을 검토할 수 있게 설명합니다.
 

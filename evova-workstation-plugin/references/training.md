@@ -1,0 +1,174 @@
+# 3DGS 학습 노드
+
+사진과 SfM 결과로 splat을 학습하는 Python 노드를 만들 때 쓰는 것입니다. 진행, 체크포인트, "여기서 중단"은 [실행 중인 노드](node-runtime.md)를 따릅니다. 이 문서의 도우미는 SDK 0.2.0부터 있으므로 manifest에 `runtime.sdk: 0.2.0`을 적습니다.
+
+## 노드 선언
+
+```yaml
+id: sample-train.train
+version: 1
+runtime: python
+entry: sample-train.train
+category: train
+preview_view: core.train_preview
+commands:
+  stop_early: {}
+training_views: {cameras: sparse, eval_split: {param: eval_every}}
+label: sample-train.nodes.train.label
+inputs:
+  sparse:
+    type: colmap.Sparse
+    requires: {camera_model: [PINHOLE, SIMPLE_PINHOLE]}
+    label: sample-train.nodes.train.sparse
+outputs:
+  model: {type: core.GaussianModel, schema: std3dgs, label: sample-train.nodes.train.model}
+params:
+  iterations: {type: int, min: 1, max: 1000000, default: 30000, label: sample-train.nodes.train.iterations}
+  eval_every: {type: int, min: 0, max: 1000, default: 8, label: sample-train.nodes.train.eval_every}
+```
+
+- `eval_split`은 이름 순서로 0번부터 그 간격의 사진을 평가 사진으로 봅니다. 학습기의 나누는 규칙이 다르면 앱이 다른 사진에 "평가"를 표시하므로 맞춥니다.
+- 결과 PLY의 좌표는 SfM 결과와 같아야 합니다. 학습기가 장면을 옮기거나 크기를 바꾸면 저장할 때 되돌립니다.
+
+## 사진과 카메라 읽기
+
+`ctx.sparse(port)`는 `colmap.Sparse` 입력의 `path`(모델 파일 폴더), `image_dir`(사진 폴더의 절대 경로), `camera_model`, `undistorted`를 돌려줍니다. 기록이 없거나 틀리면 앱이 번역하는 오류로 실패합니다.
+
+- 모델 파일은 SDK가 읽지 않습니다. `pycolmap`을 쓰거나 직접 읽고, `.bin`과 `.txt`를 모두 받습니다.
+- 사진은 `sparse.image_dir / <모델의 사진 이름>`입니다. 이름에 하위 폴더가 들어 있을 수 있습니다.
+- `requires`가 있어도 카메라 모델을 한 번 더 확인합니다. 앞 노드가 태그를 밝히지 않으면 앱이 연결을 막지 않습니다.
+- 학습 크기로 사진을 줄이면 초점 거리와 주점도 같은 비율로 줄입니다. 주점을 사진 가운데로 가정하는 학습기가 많으니, 왜곡을 편 사진에서는 어긋날 수 있습니다.
+
+## 손실과 품질 지표
+
+`TrainingReport`가 학습 미리보기(`core.train_preview`)의 위젯을 채웁니다. 손실은 전체 반복의 1/100(최소 10반복)마다 평균해 보냅니다.
+
+```python
+from evova_workstation_plugin import NodeError, Plugin, RunContext, TrainingReport
+
+plugin = Plugin()
+
+
+class Trainer:
+    """실제 학습기 대신 쓰는 자리임."""
+
+    splats = 1000
+
+    def step(self) -> float:
+        return 0.1
+
+    def evaluate(self) -> tuple[dict[str, float], int]:
+        return {"psnr": 30.0, "ssim": 0.95}, 12
+
+
+@plugin.node("sample-train.train")
+def train(ctx: RunContext) -> dict[str, str]:
+    sparse = ctx.sparse("sparse")
+    if sparse.camera_model not in ("PINHOLE", "SIMPLE_PINHOLE"):
+        raise NodeError("sample-train.camera_unsupported", {"model": sparse.camera_model})
+    iterations = int(ctx.param("iterations", 30000))
+    trainer = Trainer()
+    report = TrainingReport(ctx, iterations)
+    ctx.progress.set_total(iterations)
+    for iteration in range(1, iterations + 1):
+        ctx.check_cancelled()
+        report.loss(iteration, trainer.step())
+        ctx.progress.set_done(iteration)
+        if iteration % 1000 == 0:
+            report.splats(trainer.splats)
+    values, views = trainer.evaluate()
+    report.metrics(iterations, values, views)
+
+    model = ctx.output_path("model")
+    model.parent.mkdir(parents=True, exist_ok=True)
+    model.write_bytes(b"ply\n")
+    return {"model": str(model)}
+```
+
+- GPU에 있는 손실을 반복마다 `float()`로 가져오면 학습이 느려집니다. GPU에서 더해 두었다가 `report.loss_due(iteration)`이 참일 때 `report.loss(iteration, 평균, count=더한 수)`로 한 번에 넘깁니다.
+- "여기서 중단"처럼 간격 사이에서 끝나면 `report.flush(iteration)`으로 남은 평균을 보냅니다.
+- `report.metrics`는 `psnr`, `ssim`, `lpips` 가운데 잰 것을 받습니다. 학습 사진으로 쟀으면 `held_out=False`를 넘깁니다. 마지막으로 보낸 값이 노드 결과의 품질 지표로 남습니다.
+
+## 실행할 때 CUDA 확장 컴파일하기
+
+학습기에 자기 CUDA 코드가 있으면 가장 좋은 방법은 미리 빌드한 wheel을 `uv.lock`으로 받게 하는 것입니다. 그러면 일반 설치로 쓸 수 있습니다. 개발 중이거나 연구용이면 처음 실행할 때 `torch.utils.cpp_extension.load`로 컴파일할 수 있습니다.
+
+```yaml
+runtime:
+  kind: python
+  python: '3.11'
+  sdk: 0.2.0
+  lockfile: uv.lock
+  entry: sample_train.worker:plugin
+  jit: true            # 실행할 때 컴파일함. 앱은 개발용 연결에서만 켬
+requirements:
+  backend: [cuda]
+  cuda: '13.0'
+  min_compute_capability: '7.5'
+  min_vram_gb: 6
+```
+
+nvcc는 PC에 깔린 것을 기대하지 않고 PyPI 패키지로 받습니다. torch의 CUDA 버전과 같은 버전으로 모두 맞춥니다. CUDA 13.0이면 다음과 같습니다.
+
+```toml
+dependencies = [
+  "torch==2.13.0",               # cu130 색인에서 받음
+  "ninja==1.13.0",
+  "setuptools==80.9.0",
+  "nvidia-cuda-nvcc==13.0.*",
+  "nvidia-cuda-cccl==13.0.*",    # thrust, cub 헤더
+  "nvidia-nvvm==13.0.*",
+  "nvidia-cuda-crt==13.0.*",
+  "nvidia-cuda-runtime==13.0.*", # cudart 헤더와 링크 라이브러리
+]
+```
+
+노드에서 torch 확장을 읽기 전에 `prepare_cuda_build`를 부릅니다. 받은 패키지로 `CUDA_HOME`을 만들고 컴파일 결과 폴더와 GPU 종류를 환경 변수로 정합니다. 개발자가 `CUDA_HOME`을 정했으면 그것을 씁니다.
+
+```python
+from pathlib import Path
+from typing import Any
+
+from evova_workstation_plugin import RunContext, prepare_cuda_build
+
+NATIVE = Path(__file__).parent / "native"
+
+
+def load_extension(ctx: RunContext) -> Any:
+    import torch
+    from torch.utils import cpp_extension
+
+    major, minor = torch.cuda.get_device_capability(0)
+    for key, value in prepare_cuda_build(f"{major}.{minor}").items():
+        ctx.log(f"{key}={value}")
+    return cpp_extension.load(
+        name="sample_train_native",
+        sources=[str(NATIVE / "ext.cpp"), str(NATIVE / "kernel.cu")],
+        extra_cuda_cflags=["-O3"],
+    )
+```
+
+- C++ 컴파일러는 PC의 것을 씁니다. Linux는 nvcc가 지원하는 GCC(CUDA 13.0은 15 이하), Windows는 Visual Studio의 C++ 도구가 필요합니다. README에 적습니다.
+- 컴파일 오류는 길기 때문에 `ctx.log(..., "error")`로 남기고, 노드에는 로그를 보라는 짧은 `NodeError`를 냅니다.
+- 컴파일 결과는 플러그인 환경에 남아 두 번째 실행부터는 바로 읽습니다. 환경을 다시 받으면 다시 컴파일합니다.
+- 예전 CUDA 코드가 새 GCC에서 `uint32_t`나 `uintptr_t`를 찾지 못하면 `#include <cstdint>`를 더합니다.
+- 다른 저장소의 CUDA 코드를 넣기 전에 라이선스를 확인합니다. 3DGS 연구 코드에는 비상업 라이선스가 많으므로 패키지의 `license`와 README에 밝히고, 원본 주소, 커밋, 고친 점을 적어 둡니다.
+
+## 전용 렌더러와 함께 내기
+
+표준 3DGS와 다른 열을 학습하면 그 PLY를 그리는 렌더러를 같은 패키지에 넣습니다.
+
+```yaml
+capabilities: {train: true, live_snapshot: true, server_render: false}
+output:
+  renderer: sample-train      # 이 플러그인의 렌더러로 미리보기와 결과를 그림
+renderer:
+  interface: 1
+  shader: shaders/sample_train.slang
+  entry_point: preprocessSampleTrain
+  # 이하 렌더러 참고
+```
+
+- 출력 포트의 `schema`에 플러그인 ID처럼 겹치지 않는 이름을 적습니다. 표준 3DGS만 받는 노드에 잘못 이어지는 것을 막습니다.
+- 렌더러는 학습할 때의 래스터라이저와 **같은 식**으로 그려야 합니다. 색의 범위, SH의 방향, 픽셀을 자르는 기준이 특히 자주 어긋납니다. 학습한 모델을 두 쪽에서 같은 시점과 배경으로 그려 PSNR을 재 봅니다. 40 dB보다 낮으면 식이 다른지 의심합니다.
+- PLY에 남지 않는 학습 옵션 가운데 그림을 바꾸는 것은 렌더러 파라미터로도 두고, 노드 설명에 두 값을 맞추라고 적습니다.

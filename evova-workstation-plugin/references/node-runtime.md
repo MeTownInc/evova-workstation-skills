@@ -9,6 +9,8 @@ Python 노드의 실행 함수가 받는 `ctx`(`RunContext`)로 앱과 주고받
 | 실패 이유를 번역된 문장으로 보이기 | `NodeError` |
 | 개발용 기록 남기기 | `ctx.log(...)` |
 | 사용자가 받은 모델 가중치 쓰기 | `downloads.models`, `ctx.model(id)` |
+| SfM 결과의 사진 폴더 찾기 | `ctx.sparse(port)` ([3DGS 학습 노드](training.md)) |
+| 학습 손실과 품질 지표 보이기 | `TrainingReport` ([3DGS 학습 노드](training.md)) |
 | "여기서 중단"과 이어 하기 | `ctx.stop_requested`, `ctx.finish_early`, `ctx.checkpoint`, `ctx.resume` |
 | 만드는 중의 결과 보이기 | `ctx.snapshot`, `ctx.view()` |
 | Windows의 한글 경로를 C++ 라이브러리에 넘기기 | `ctx.ascii_path(path)` |

@@ -53,7 +53,7 @@ params:
 | `optional` | 입력을 잇지 않아도 됩니다. 이때 `ctx.inputs`에 그 이름이 없으므로 `"masks" in ctx.inputs`로 확인한 뒤 읽습니다 |
 | `requires` | 입력이 받는 태그 값입니다 (태그 → 값 목록) |
 | `tags` | 출력에 늘 붙는 태그입니다 (태그 → 값) |
-| `schema` | 3DGS PLY의 속성 구성 이름입니다. 양쪽에 모두 있으면 같아야 이어집니다. 표준 3DGS는 `std3dgs`입니다 |
+| `schema` | 3DGS PLY의 속성 구성 이름입니다. 양쪽에 모두 있으면 같아야 이어집니다. 표준 3DGS는 `std3dgs`이고, 표준과 다른 열을 내는 노드는 자기 플러그인 ID처럼 겹치지 않는 이름을 적습니다 |
 | `type_version` | 그 버전의 타입만 받습니다. 없으면 모두 받습니다 |
 
 ```yaml
@@ -85,7 +85,7 @@ outputs:
 | `core.SfmReconstruction`, `core.Gaussians` | 저장 형태가 없는 특성입니다. 입력에만 쓰며, 이 특성을 가진 타입을 모두 받습니다 |
 | `core.Any` | 무엇이든 받는 입력용 타입입니다. 출력에는 쓰지 않습니다 |
 
-`sparse.json`의 형식입니다. 모델의 사진 이름은 `image_root` 기준 상대 경로이고, `base`가 `project`면 프로젝트 폴더, `artifact`면 이 결과 폴더가 시작점입니다. `colmap.Sparse`를 읽는 노드는 사진 폴더를 추측하지 말고 이 값을 씁니다.
+`sparse.json`의 형식입니다. 모델의 사진 이름은 `image_root` 기준 상대 경로이고, `base`가 `project`면 프로젝트 폴더, `artifact`면 이 결과 폴더가 시작점입니다. `colmap.Sparse`를 읽는 노드는 사진 폴더를 추측하지 말고 이 값을 씁니다. Python에서는 `ctx.sparse(port)`가 이 파일을 읽어 줍니다.
 
 ```json
 {
