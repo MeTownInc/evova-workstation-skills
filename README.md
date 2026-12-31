@@ -34,3 +34,7 @@ npx skills add MeTownInc/evova-workstation-skills
 ```bash
 uv add --dev evova-workstation-plugin
 ```
+
+## 라이선스
+
+[MIT](LICENSE)

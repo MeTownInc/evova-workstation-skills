@@ -1,6 +1,7 @@
 ---
 name: evova-workstation-plugin
 description: Create, update or review an evova-workstation plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers with progress reporting, error codes, model downloads and stop/resume, 3DGS training nodes with CUDA extensions, converters, external tools, preview views, document editors and their Add menu items, status line items, file type icons and file views, scene tool tabs, parameter migrations, validators, compatibility probes, Slang splat renderers, localizations, installation sources and offline packs for PCs without internet.
+license: MIT
 ---
 
 # evova-workstation 플러그인 작성
