@@ -1,6 +1,6 @@
 # 3DGS 학습 노드
 
-사진과 SfM 결과로 splat을 학습하는 Python 노드를 만들 때 쓰는 것입니다. 진행, 체크포인트, "여기서 중단"은 [실행 중인 노드](node-runtime.md)를 따릅니다. 이 문서의 도우미는 SDK 0.2.0부터 있으므로 manifest에 `runtime.sdk: 0.2.0`을 적습니다.
+사진과 SfM 결과로 splat을 학습하는 Python 노드를 만들 때 쓰는 것입니다. 진행, 체크포인트, "여기서 중단"은 [실행 중인 노드](node-runtime.md)를 따릅니다.
 
 ## 노드 선언
 
@@ -98,7 +98,7 @@ def train(ctx: RunContext) -> dict[str, str]:
 runtime:
   kind: python
   python: '3.11'
-  sdk: 0.2.0
+  sdk: 0.1.0
   lockfile: uv.lock
   entry: sample_train.worker:plugin
   jit: true            # 실행할 때 컴파일함. 앱은 개발용 연결에서만 켬
