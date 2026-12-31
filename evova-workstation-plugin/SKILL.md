@@ -1,6 +1,6 @@
 ---
 name: evova-workstation-plugin
-description: Create, update or review an evova-workstation plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers with progress reporting, error codes, model downloads and stop/resume, 3DGS training nodes with CUDA extensions, converters, external tools, preview views, document editors and their Add menu items, status line items, file type icons and file views, scene tool tabs, parameter migrations, validators, compatibility probes, Slang splat renderers, localizations and installation sources.
+description: Create, update or review an evova-workstation plugin package. Use for plugin.yaml, graph node and data type declarations, Python SDK workers with progress reporting, error codes, model downloads and stop/resume, 3DGS training nodes with CUDA extensions, converters, external tools, preview views, document editors and their Add menu items, status line items, file type icons and file views, scene tool tabs, parameter migrations, validators, compatibility probes, Slang splat renderers, localizations, installation sources and offline packs for PCs without internet.
 ---
 
 # evova-workstation 플러그인 작성
@@ -163,6 +163,7 @@ def check_summary(ctx):
 - 패키지 맨 위에 `README.md`를 두면 플러그인 창의 개요 탭에 보입니다. 선택 사항이며, 앞 16KB만 허용한 Markdown 요소로 보입니다. 원본 저장소, 논문, 참고한 구현의 링크와 사용법은 여기에 적습니다. `plugin.homepage`는 플러그인 자체의 페이지에만 씁니다. 링크는 사용자의 기본 브라우저에서 열립니다.
 - `README.md`는 영어로 쓰고, 다른 언어는 `README.<언어>.md`(예: `README.ko.md`)로 같은 폴더에 둡니다. 앱은 지금 언어의 README를 보이고, 없으면 `README.md`를 보입니다. 언어별 README는 16개까지 읽습니다.
 - 새로 배포할 때는 버전을 올립니다. 같은 버전이라도 코드가 바뀌면 해시가 달라져 다시 승인이 필요합니다. 자동 확인이 필요 없으면 업데이트 선언은 생략합니다.
+- 인터넷이 없는 PC에 전달할 때는 플러그인, 모델, Python 패키지를 담은 묶음 폴더를 만듭니다. 만드는 스크립트와 폴더 배치는 [오프라인 묶음](references/offline.md)에 있습니다.
 - 패키지를 전달할 때는 설치 주소, 필요한 환경과 권한, 실행 예시, 검증한 앱 버전과 남은 제한을 기록합니다. 테스트할 수 있으면 새 환경의 등록, 취소, 잘못된 출력, 캐시 재사용과 사용자 요청 정밀 검사를 구분해 확인합니다.
 
 새 패키지를 만들 때는 [노드, 타입, 검사 예제와 배포 절차](references/package.md)를 참고합니다. 노드가 실행 중에 앱과 주고받는 것은 [실행 중인 노드](references/node-runtime.md), YAML 필드와 값의 목록은 [선언 참고](references/declarations.md)에 있습니다. 렌더링과 진행 화면의 경계도 같은 문서에서 확인할 수 있습니다.
