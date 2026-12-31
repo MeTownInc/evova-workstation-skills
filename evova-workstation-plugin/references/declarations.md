@@ -208,6 +208,6 @@ widgets:
 ```
 
 - `scene`은 보통 적지 않습니다. 뷰포트가 있으면 자기 씬(`own`), 없으면 `none`입니다. `scene: {ref: core.edit}`는 사용자가 편집 중인 씬을 다른 카메라로 보는 뷰입니다.
-- `view.images`에 보내는 파일은 프로젝트 안(작업 폴더 포함)에 다 쓴 뒤 보냅니다. 설명은 `ViewImage(path, caption)`로 붙이며 번역하지 않습니다.
+- `view.images`에 보내는 파일은 `ctx.snapshot_dir`에 다 쓴 뒤 보냅니다. 작업 폴더의 파일은 실행이 끝나면 보이지 않습니다 ([실행 중인 노드](node-runtime.md)의 "만드는 중의 결과 보이기"). 설명은 `ViewImage(path, caption)`로 붙이며 번역하지 않습니다.
 - 단추를 둔 뷰를 쓰는 노드는 그 명령을 `commands`에 모두 선언해야 합니다.
 - 3DGS 학습 노드는 새 뷰를 만들기 전에 앱의 `core.train_preview`로 충분한지 봅니다. 뷰포트, 진행, "여기서 중단", 사진 비교가 이미 있고, `loss`(선 이름도 `loss`), `splats`, `psnr`, `ssim`, `lpips` 위젯을 채우면 됩니다.

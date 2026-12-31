@@ -11,8 +11,6 @@ runtime: python
 entry: sample-train.train
 category: train
 preview_view: core.train_preview
-commands:
-  stop_early: {}
 training_views: {cameras: sparse, eval_split: {param: eval_every}}
 label: sample-train.nodes.train.label
 inputs:
@@ -27,6 +25,7 @@ params:
   eval_every: {type: int, min: 0, max: 1000, default: 8, label: sample-train.nodes.train.eval_every}
 ```
 
+- "여기서 중단" 단추를 두려면 노드에 `commands: {stop_early: {}}`를 더하고, [실행 중인 노드](node-runtime.md)처럼 `ctx.stop_requested`를 봐 체크포인트를 남기고 끝냅니다. 명령만 선언하면 단추를 눌러도 멈추지 않습니다.
 - `eval_split`은 이름 순서로 0번부터 그 간격의 사진을 평가 사진으로 봅니다. 학습기의 나누는 규칙이 다르면 앱이 다른 사진에 "평가"를 표시하므로 맞춥니다.
 - 핀홀 카메라만 다루는 학습기는 `requires`에 `undistorted: ['true']`도 적습니다. SfM 노드는 카메라 모델이 파라미터에 따라 달라져 `camera_model` 태그를 밝히지 않으므로, `camera_model`만 적으면 왜곡을 펴지 않은 결과가 그대로 이어지고 실행할 때에야 실패합니다. `undistorted`가 있으면 앱이 연결할 때 왜곡 보정 노드를 넣을지 묻습니다. 왜곡 모델을 직접 다루는 학습기는 적지 않습니다.
 - 결과 PLY의 좌표는 SfM 결과와 같아야 합니다. 학습기가 장면을 옮기거나 크기를 바꾸면 저장할 때 되돌립니다.
@@ -88,7 +87,7 @@ def train(ctx: RunContext) -> dict[str, str]:
 
 - GPU에 있는 손실을 반복마다 `float()`로 가져오면 학습이 느려집니다. GPU에서 더해 두었다가 `report.loss_due(iteration)`이 참일 때 `report.loss(iteration, 평균, count=더한 수)`로 한 번에 넘깁니다.
 - "여기서 중단"처럼 간격 사이에서 끝나면 `report.flush(iteration)`으로 남은 평균을 보냅니다.
-- `report.metrics`는 `psnr`, `ssim`, `lpips` 가운데 잰 것을 받습니다. 학습 사진으로 쟀으면 `held_out=False`를 넘깁니다. 마지막으로 보낸 값이 노드 결과의 품질 지표로 남습니다.
+- `report.metrics`는 `psnr`, `ssim`, `lpips` 가운데 잰 것을 받습니다. 학습 사진으로 쟀으면 `held_out=False`를 넘깁니다. 마지막으로 보낸 값이 노드 결과의 품질 지표로 남습니다. 지표 아래의 글을 바꾸려면 `note`에 자기 번역 키(`sample-train.…`)를 넘기고, 글에는 `{{views}}`와 `{{iteration}}`을 쓸 수 있습니다.
 
 ## 실행할 때 CUDA 확장 컴파일하기
 
@@ -124,7 +123,7 @@ dependencies = [
 ]
 ```
 
-노드에서 torch 확장을 읽기 전에 `prepare_cuda_build`를 부릅니다. 받은 패키지로 `CUDA_HOME`을 만들고 컴파일 결과 폴더와 GPU 종류를 환경 변수로 정합니다. 개발자가 `CUDA_HOME`을 정했으면 그것을 씁니다.
+노드에서 torch 확장을 읽기 전에 `prepare_cuda_build`를 부릅니다. 받은 패키지로 `CUDA_HOME`을 만들고 컴파일 결과 폴더와 GPU 종류를 환경 변수로 정합니다. 개발자가 nvcc가 든 CUDA Toolkit을 `CUDA_HOME`으로 정했으면 그것을 씁니다. PC에 깔린 CUDA Toolkit(`CUDA_PATH`)은 torch와 버전이 다를 수 있어 패키지가 없을 때만 씁니다.
 
 ```python
 from pathlib import Path
