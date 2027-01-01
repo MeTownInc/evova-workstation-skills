@@ -4,7 +4,7 @@ YAML 선언의 전체 필드와 값입니다. 모르는 필드는 오류이므�
 
 ## 파라미터
 
-모든 파라미터는 `label`, `description`, `omit_default_from_key`, `visible_when`을 함께 쓸 수 있습니다.
+모든 파라미터는 `label`, `description`, `omit_default_from_key`, `visible_when`을 함께 쓸 수 있습니다. `int`와 `float`에는 끌 수 있다는 표시인 `toggle`도 쓸 수 있습니다.
 
 | `type` | 필드 | `ctx.param(name)`의 값 |
 |---|---|---|
@@ -15,6 +15,7 @@ YAML 선언의 전체 필드와 값입니다. 모르는 필드는 오류이므�
 | `enum` | `values`(필수), `default`(필수), `value_labels`, `value_descriptions` | `values`의 이름 (`str`) |
 | `paths` | `select`(필수), `extensions` | 절대 경로의 목록 |
 
+- `toggle: {default: <불리언>, off_label: <번역 키>}`를 단 파라미터는 끄면 `ctx.param(name)`이 `None`입니다. `toggle.default`(필수)는 새 노드에서 켜져 있는지, `off_label`(선택)은 껐을 때 수 대신 보일 글입니다. 캐시 키에는 끈 상태가 `null`로 들어갑니다. 다른 타입의 파라미터에 적거나, 외부 도구 노드의 `args`에서 `{param.<이름>}`으로 쓰면 등록 오류입니다.
 - `value_labels`와 `value_descriptions`는 값 이름에서 번역 키로 가는 맵입니다. 적지 않은 값은 이름 그대로 보입니다. `'true'`, `'false'`처럼 불리언으로 읽히는 이름은 따옴표로 감쌉니다.
 - 설명에는 그 선택이 무엇을 바꾸는지, 언제 고르는지와 시간, 품질의 맞바꿈을 적습니다.
 - 앱의 일부 노드에 있는 코드 입력(`type: code`)은 앱 내장 노드 전용입니다. 플러그인 노드에 적으면 등록 오류입니다.

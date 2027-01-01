@@ -22,10 +22,11 @@ outputs:
   model: {type: core.GaussianModel, schema: std3dgs, label: sample-train.nodes.train.model}
 params:
   iterations: {type: int, min: 1, max: 1000000, default: 30000, label: sample-train.nodes.train.iterations}
-  eval_every: {type: int, min: 0, max: 1000, default: 8, label: sample-train.nodes.train.eval_every}
+  eval_every: {type: int, min: 2, max: 1000, default: 8, toggle: {default: true}, label: sample-train.nodes.train.eval_every}
 ```
 
 - "여기서 중단" 단추를 두려면 노드에 `commands: {stop_early: {}}`를 더하고, [실행 중인 노드](node-runtime.md)처럼 `ctx.stop_requested`를 봐 체크포인트를 남기고 끝냅니다. 명령만 선언하면 단추를 눌러도 멈추지 않습니다.
+- `eval_split`의 파라미터가 꺼져 있으면(`toggle`) 평가 사진이 없는 것으로 봅니다. 코드는 `ctx.param("eval_every")`가 `None`인지 확인합니다.
 - `eval_split`은 이름 순서로 0번부터 그 간격의 사진을 평가 사진으로 봅니다. 학습기의 나누는 규칙이 다르면 앱이 다른 사진에 "평가"를 표시하므로 맞춥니다.
 - 핀홀 카메라만 다루는 학습기는 `requires`에 `undistorted: ['true']`도 적습니다. SfM 노드는 카메라 모델이 파라미터에 따라 달라져 `camera_model` 태그를 밝히지 않으므로, `camera_model`만 적으면 왜곡을 펴지 않은 결과가 그대로 이어지고 실행할 때에야 실패합니다. `undistorted`가 있으면 앱이 연결할 때 왜곡 보정 노드를 넣을지 묻습니다. 왜곡 모델을 직접 다루는 학습기는 적지 않습니다.
 - 결과 PLY의 좌표는 SfM 결과와 같아야 합니다. 학습기가 장면을 옮기거나 크기를 바꾸면 저장할 때 되돌립니다.

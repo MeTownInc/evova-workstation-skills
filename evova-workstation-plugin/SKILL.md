@@ -77,7 +77,20 @@ dependency_versions:
 
 ```yaml
 params:
-  eval_every: {type: int, min: 0, max: 100, default: 0, omit_default_from_key: true, label: sample-cloud.eval_every}
+  smooth: {type: bool, default: false, omit_default_from_key: true, label: sample-cloud.smooth}
+```
+
+- "제한 없음", "끔", "자동"을 0 같은 약속한 수로 나타내지 않습니다. 수 파라미터(`int`, `float`)에 `toggle`을 달면 체크박스와 수 칸이 한 줄로 보이고, 끄면 `ctx.param(name)`이 `None`을 돌려줍니다. `toggle.default`는 새 노드에서 켜져 있는지, `default`는 처음 켤 때의 수, `off_label`은 껐을 때 수 대신 보일 글의 번역 키(없으면 "끔")입니다. `min`은 켰을 때 뜻이 있는 가장 작은 값으로 둡니다.
+
+```yaml
+params:
+  max_points: {type: int, min: 1, default: 1000000, toggle: {default: false, off_label: sample-cloud.no_limit}, label: sample-cloud.max_points}
+```
+
+```python
+limit = ctx.param("max_points")   # 꺼져 있으면 None
+if limit is not None:
+    points = points[: int(limit)]
 ```
 
 - 고른 값에 따라 쓰는 파라미터가 달라지면 `visible_when`으로 그 값일 때만 파라미터를 보입니다. `param`은 같은 노드의 enum이나 불리언 파라미터이고, `in`에는 그 파라미터의 값(enum은 `values`의 이름, 불리언은 `true`나 `false`)을 적습니다. 값이 `'true'`인 enum은 따옴표로 감쌉니다. 가리킨 파라미터에도 조건이 있으면 그 파라미터가 보일 때만 보입니다. 없는 파라미터, 맞지 않는 값, 순환은 등록 오류입니다.
