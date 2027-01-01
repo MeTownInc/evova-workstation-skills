@@ -123,7 +123,7 @@ dependencies = [
 ]
 ```
 
-노드에서 torch 확장을 읽기 전에 `prepare_cuda_build`를 부릅니다. 받은 패키지로 `CUDA_HOME`을 만들고 컴파일 결과 폴더와 GPU 종류를 환경 변수로 정합니다. 개발자가 nvcc가 든 CUDA Toolkit을 `CUDA_HOME`으로 정했으면 그것을 씁니다. PC에 깔린 CUDA Toolkit(`CUDA_PATH`)은 torch와 버전이 다를 수 있어 패키지가 없을 때만 씁니다.
+노드에서 torch 확장을 읽기 전에 `prepare_cuda_build`를 부릅니다. 받은 패키지로 `CUDA_HOME`을 만들고 컴파일 결과 폴더와 GPU 종류를 환경 변수로 정합니다. 개발자가 nvcc가 든 CUDA Toolkit을 `CUDA_HOME`으로 정했으면 그것을 씁니다. PC에 깔린 CUDA Toolkit(`CUDA_PATH`)은 torch와 버전이 다를 수 있어 패키지가 없을 때만 씁니다. Windows에서는 `cl`이 PATH에 없으면 가장 새 Visual Studio를 찾아 그 개발자 환경도 불러옵니다(SDK 0.1.1부터). 컴파일러가 없으면 `plugin.cxx_compiler_missing`으로 실패하며, 앱이 설치 방법을 알립니다.
 
 ```python
 from pathlib import Path
@@ -149,6 +149,19 @@ def load_extension(ctx: RunContext) -> Any:
 ```
 
 - C++ 컴파일러는 PC의 것을 씁니다. Linux는 nvcc가 지원하는 GCC(CUDA 13.0은 15 이하), Windows는 Visual Studio의 C++ 도구가 필요합니다. README에 적습니다.
+- Windows에서 컴파일하려면 다음도 맞춥니다.
+  - Visual Studio 2026은 CUDA 13.4 이상의 nvcc만 받습니다. torch cu130을 쓰면서 Visual Studio 2026을 지원하려면 위의 다섯 패키지를 Windows에서만 13.5로 올립니다. Linux의 torch는 런타임을 13.0으로 고정하므로 그대로 둡니다. 다섯 패키지의 CUDA 버전이 서로 다르면 CUDA 헤더가 컴파일을 거부합니다.
+
+    ```toml
+    "nvidia-cuda-nvcc==13.0.*; sys_platform == 'linux'",
+    "nvidia-cuda-nvcc==13.5.*; sys_platform == 'win32'",
+    # CCCL은 CUDA 13.5에 맞는 패키지의 번호가 13.3.5임
+    "nvidia-cuda-cccl==13.0.*; sys_platform == 'linux'",
+    "nvidia-cuda-cccl==13.3.5.*; sys_platform == 'win32'",
+    ```
+
+  - Thrust, CUB, libcu++를 쓰는 코드는 `extra_cuda_cflags`에 `["-Xcompiler", "/Zc:preprocessor"]`를 더합니다.
+  - 소스 경로에 한글처럼 ASCII가 아닌 글자가 있으면 ninja가 소스를 찾지 못합니다. torch가 ninja 파일을 시스템 코드 페이지로 쓰기 때문입니다. 이럴 때는 소스를 `TORCH_EXTENSIONS_DIR` 아래에 복사해 그 사본을 컴파일합니다. `shutil.copy2`처럼 수정 시각을 지키는 복사를 써야 매번 다시 컴파일하지 않습니다.
 - 컴파일 오류는 길기 때문에 `ctx.log(..., "error")`로 남기고, 노드에는 로그를 보라는 짧은 `NodeError`를 냅니다.
 - 컴파일 결과는 플러그인 환경에 남아 두 번째 실행부터는 바로 읽습니다. 환경을 다시 받으면 다시 컴파일합니다.
 - 예전 CUDA 코드가 새 GCC에서 `uint32_t`나 `uintptr_t`를 찾지 못하면 `#include <cstdint>`를 더합니다.
