@@ -7,8 +7,8 @@
 - 묶음은 운영체제마다 따로 만듭니다. Windows용 묶음은 Linux에서 가져올 수 없습니다(`plugin.offline_pack_platform`).
 - `uv.lock`의 모든 패키지에 대상 운영체제용 wheel이 있어야 합니다. 설치할 때 소스에서 빌드하는 패키지, git 의존성, 소스 폴더 의존성은 담을 수 없습니다. 플러그인 폴더에 넣어 둔 `.whl`은 담을 수 있습니다.
 - `runtime.jit: true`인 플러그인(실행할 때 CUDA 확장을 컴파일함)은 담을 수 없습니다. 확장을 미리 빌드한 wheel로 바꿔야 합니다.
-- 노드가 실행 중에 스스로 받는 파일은 묶음에 들어가지 않습니다. 필요한 파일은 모두 manifest의 `downloads.models`에 선언합니다.
-- 파일을 건네는 것은 재배포입니다. 모델과 패키지의 라이선스가 재배포를 허락하는지 직접 확인합니다. PyTorch의 CUDA 패키지에는 NVIDIA의 재배포 조건이 붙습니다. 스크립트가 만드는 `LICENSES.txt`는 manifest에 적힌 것만 모으므로, 공개 배포에는 충분하지 않습니다.
+- 노드가 실행 중에 스스로 받는 파일은 묶음에 들어가지 않습니다. 필요한 파일은 모두 manifest의 `downloads.models`와 `downloads.tools`에 선언합니다. 선언한 도구는 묶음에 함께 들어갑니다.
+- 파일을 건네는 것은 재배포입니다. 모델, 도구, 패키지의 라이선스가 재배포를 허락하는지 직접 확인합니다. PyTorch의 CUDA 패키지에는 NVIDIA의 재배포 조건이 붙습니다. 스크립트가 만드는 `LICENSES.txt`는 manifest에 적힌 것만 모으므로, 공개 배포에는 충분하지 않습니다.
 
 ## 만들기
 
@@ -25,7 +25,7 @@ uv run --script scripts/make_offline_pack.py ./sample-cloud --platform windows-x
 | `--output` | 묶음 폴더. 이미 받은 파일은 다시 받지 않습니다 |
 | `--model` | 넣을 모델 ID. 여러 번 적을 수 있고, 적지 않으면 모두 넣습니다 |
 | `--no-model` | 모델을 넣지 않습니다 |
-| `--file` | 직접 받아 둔 파일. 앱이 받는 도구(`colmap`, `ffmpeg` 등)의 압축 파일을 넣을 때 씁니다. 앱이 고정한 파일과 해시가 같아야 도구로 설치됩니다 |
+| `--file` | 직접 받아 둔 파일. 앱이 제공하는 도구(`colmap`, `ffmpeg` 등)의 압축 파일을 넣을 때 씁니다. 앱이 고정한 파일과 해시가 같아야 도구로 설치됩니다 |
 | `--uv` | 쓸 uv 실행 파일 |
 
 패키지 수와 크기는 플러그인마다 다릅니다. PyTorch를 쓰는 플러그인은 Windows에서 20~45개에 약 2 GB, Linux에서 40~60개에 2~3 GB이고(Linux는 CUDA 라이브러리가 따로 나뉘어 있음), 모델은 따로 더해집니다.
@@ -64,7 +64,7 @@ sample-cloud-offline/
 | 필드 | 내용 |
 |---|---|
 | `kind` | `file`(모델과 도구), `wheel`(Python 패키지), `python`(Python 본체) |
-| `name` | 같은 폴더에 있는 파일 이름. wheel은 원래 이름을 그대로 씁니다(uv가 이름으로 고름). `info.json`, `content`, `download.part`, `rejected.json`, `rejected.bin`과 겹치면 앞에 `file-`을 붙입니다 |
+| `name` | 같은 폴더에 있는 파일 이름. wheel은 원래 이름을 그대로 씁니다(uv가 이름으로 고름). `info.json`, `content`, `download.part`, `rejected.json`, `rejected.bin`과 겹치거나 `content-`로 시작하면 앞에 `file-`을 붙입니다 |
 | `sha256`, `size` | 파일 전체의 해시(소문자 64자)와 바이트 수 |
 | `mirror_path` | `kind: python`에만 적습니다. uv가 Python을 받는 주소의 마지막 두 마디입니다(예: `20261124/cpython-3.11.18+20261124-x86_64-pc-windows-msvc-install_only_stripped.tar.gz`) |
 

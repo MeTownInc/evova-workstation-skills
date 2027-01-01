@@ -138,7 +138,7 @@ label: sample-cloud.converters.depth_to_ply.label
 
 ## 외부 도구 노드
 
-앱이 받아 주는 실행 파일을 Python 없이 부르는 노드입니다. manifest에 `runtime`을 `kind: external`로 적고, 권한에 `tools`를 넣습니다. 도구는 앱이 아는 `colmap`, `brush`, `ffmpeg`만 쓸 수 있고, 앱이 받아 주지 않는 플랫폼도 있습니다(Linux의 `colmap`). 앱의 `ffmpeg`는 LGPL 빌드라 `libx264` 같은 GPL 인코더가 없습니다. 그 밖의 실행 파일은 Python 노드에서 부릅니다.
+앱이 받아 주는 실행 파일을 Python 없이 부르는 노드입니다. manifest에 `runtime`을 `kind: external`로 적고, 권한에 `tools`를 넣습니다. 도구는 앱이 제공하는 `colmap`, `brush`, `ffmpeg`와 manifest에 [스스로 선언한 실행 파일](#실행-파일-선언하기)을 쓸 수 있습니다. 앱의 도구는 받아 주지 않는 플랫폼도 있습니다(Linux의 `colmap`). 앱의 `ffmpeg`는 LGPL 빌드라 `libx264` 같은 GPL 인코더가 없습니다.
 
 ```yaml
 plugin:
@@ -173,6 +173,45 @@ params:
 - `args`에서 `{input.<포트>}`, `{output.<포트>}`, `{param.<이름>}`, `{work_dir}`를 실행할 때 채웁니다. 폴더 타입의 출력 폴더는 앱이 미리 만들고, 파일 타입의 출력은 확장자 없는 경로이므로 그 경로 그대로 써야 합니다. 셸을 거치지 않으므로 따옴표나 `&&`는 쓸 수 없고, 인자마다 목록의 항목 하나로 적습니다.
 - 실행 파일을 한 번만 부르고 종료 코드로 성공을 판단합니다. 진행률, 여러 단계, 조건에 따라 달라지는 인자, 잇지 않은 선택 입력은 다루지 못합니다. 이런 것이 필요하면 Python 노드로 만듭니다.
 - `entry`는 적지 않습니다. 앱에 든 구현을 고르는 필드라 다른 패키지에서는 쓸 수 없습니다.
+
+### 실행 파일 선언하기
+
+앱이 제공하지 않는 실행 파일은 `downloads.tools`에 선언합니다. 사용자가 노드에서 라이선스와 배포처를 보고 받으면, 앱이 크기와 SHA-256을 확인하고 풀어 둡니다. 외부 도구 노드와 [Python 노드](node-runtime.md#외부-실행-파일-쓰기)가 모두 쓸 수 있습니다.
+
+```yaml
+runtime:
+  kind: external
+  tools: [meshtool]
+downloads:
+  tools:
+    - id: meshtool                  # 소문자, 숫자, _, -
+      version: 2.3.0
+      license: AGPL-3.0-only        # SPDX 식별자
+      source: 'https://example.org/meshtool'
+      platforms:                    # windows-x86_64, linux-x86_64 가운데 하나 이상
+        windows-x86_64:
+          url: 'https://example.org/releases/2.3.0/meshtool-windows.zip'
+          size: 52428800
+          sha256: 0a4067b11ce1e23d5229203f11c718a823060d15a4b23fa2372a7d4b77cbbc60
+          archive: zip              # zip, tar, tar.gz, tar.xz, none(압축하지 않은 파일 하나)
+          strip_components: 1       # 압축 파일의 맨 위 폴더 하나를 떼어 냄 (기본 0)
+          executable: bin/meshtool.exe
+          exclude: ['*.pdb']        # 풀지 않을 파일 (선택)
+          env: {MESHTOOL_DATA: '{dir}/share'}   # {dir}은 푼 폴더 (선택)
+        linux-x86_64:
+          url: 'https://example.org/releases/2.3.0/meshtool-linux'
+          size: 48234496
+          sha256: 5f2c67b11ce1e23d5229203f11c718a823060d15a4b23fa2372a7d4b77cbbc60
+          archive: none
+          executable: meshtool
+```
+
+- 노드 YAML에는 선언한 `id`를 그대로 적습니다(`tool: meshtool`). 플러그인 id를 앞에 붙이지 않습니다. 앱의 도구와 이름이 같으면 선언한 것을 씁니다. 다른 플러그인이 선언한 도구는 쓸 수 없습니다.
+- 어디에도 없는 도구를 적으면 플러그인이 `plugin.tool_unknown`으로 꺼집니다.
+- 폴더에 풀면 바로 실행되는 배포물만 됩니다. 설치 프로그램(`.msi`, `setup.exe`)과 관리자 권한이 필요한 것은 쓸 수 없습니다. Linux의 실행 파일이 쓰는 시스템 라이브러리는 앱이 받지 않으므로 정적 빌드나 라이브러리를 함께 담은 배포물을 고릅니다.
+- 주소는 버전이 고정된 릴리스 파일을 씁니다. `releases/latest`처럼 내용이 바뀌는 주소는 배포처가 새 파일을 올리는 순간 받기가 막힙니다.
+- `license`는 그 실행 파일의 라이선스입니다. 도구를 다른 프로세스로 실행해도 배포와 이용 조건은 지켜야 하므로 직접 확인하고 적습니다.
+- 선언하지 않은 플랫폼에서는 노드가 쓸 수 없다고 보입니다. 플러그인 전체가 한 운영체제에서만 돌면 `requirements.os`도 적습니다.
 
 ## 렌더 뷰의 위젯
 

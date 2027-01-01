@@ -9,6 +9,7 @@ Python 노드의 실행 함수가 받는 `ctx`(`RunContext`)로 앱과 주고받
 | 실패 이유를 번역된 문장으로 보이기 | `NodeError` |
 | 개발용 기록 남기기 | `ctx.log(...)` |
 | 사용자가 받은 모델 가중치 쓰기 | `downloads.models`, `ctx.model(id)` |
+| 실행 파일(FFmpeg나 스스로 선언한 도구) 부르기 | 노드의 `tools`, `ctx.run_tool(id, args)` |
 | SfM 결과의 사진 폴더 찾기 | `ctx.sparse(port)` ([3DGS 학습 노드](training.md)) |
 | 학습 손실과 품질 지표 보이기 | `TrainingReport` ([3DGS 학습 노드](training.md)) |
 | "여기서 중단"과 이어 하기 | `ctx.stop_requested`, `ctx.finish_early`, `ctx.checkpoint`, `ctx.resume` |
@@ -177,6 +178,38 @@ from evova_workstation_plugin import RunContext
 def weights(ctx: RunContext) -> Path:
     return ctx.model(str(ctx.param("model", "small"))).files[0]
 ```
+
+## 외부 실행 파일 쓰기
+
+SDK 0.1.1부터 씁니다(`runtime.sdk: 0.1.1`). 앱이 제공하는 `colmap`, `brush`, `ffmpeg`나 [`downloads.tools`에 선언한 실행 파일](declarations.md#실행-파일-선언하기)을 노드 YAML에 적고, 권한에 `tools`를 넣습니다. PATH에 있는 프로그램을 부르지 않습니다. 사용자 PC에 없거나 버전이 다를 수 있습니다.
+
+```yaml
+tools: [ffmpeg]                     # 꼭 필요함. 받지 않았으면 앱이 실행 전에 알림
+optional_tools:                     # 없어도 도는 도구 (선택)
+  meshtool:
+    description: sample-cloud.nodes.export.meshtool
+    when: [{param: mesh, in: [true]}]   # 이 값일 때만 받기를 권함 (선택)
+```
+
+```python
+from evova_workstation_plugin import RunContext
+
+
+def export(ctx: RunContext) -> dict[str, str]:
+    out = ctx.output_path("frames")
+    out.mkdir(parents=True, exist_ok=True)
+    ctx.run_tool("ffmpeg", ["-y", "-i", ctx.input_path("video"), out / "%06d.png"])
+    if ctx.param("mesh") and ctx.find_tool("meshtool") is not None:
+        ctx.run_tool("meshtool", ["--input", out], cwd=ctx.work_dir)
+    return {"frames": str(out)}
+```
+
+- `ctx.run_tool`은 끝날 때까지 기다리며 출력을 줄마다 실행 로그에 남깁니다. 취소하면 도구를 멈춥니다. 종료 코드가 0이 아니면 앱이 번역하는 오류로 노드가 실패합니다.
+- `on_line=`에 함수를 주면 출력 한 줄마다 불러 줍니다. 출력에서 진행률을 읽어 `ctx.progress`에 넘길 때 씁니다.
+- 프로세스를 직접 다뤄야 하면 `ctx.tool(id)`의 `program`(경로)과 `environment()`(환경 변수)를 `subprocess`에 넘깁니다. 이때는 취소와 종료를 직접 처리합니다.
+- 받지 않은 선택 도구는 `ctx.find_tool(id)`가 `None`을 돌려줍니다. `when`이 맞지 않는 도구는 받았어도 `None`입니다.
+- 도구의 버전은 노드의 캐시 키에 들어가므로, 버전을 올리면 노드가 다시 실행됩니다. `ctx.log`로 버전을 따로 남길 때는 `ctx.tool(id).version`을 씁니다.
+- Windows에서 한글 경로를 읽지 못하는 도구에는 `ctx.ascii_path(path)`로 바꾼 경로를 넘깁니다.
 
 ## "여기서 중단"과 이어 하기
 

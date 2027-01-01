@@ -4,7 +4,7 @@
 # ///
 """플러그인을 인터넷이 없는 PC에 설치할 오프라인 묶음 폴더를 만듦.
 
-플러그인 패키지, 모델, Python 본체와 패키지(wheel)를 모아 해시로 이름 붙인 저장소에 둠.
+플러그인 패키지, 모델, 선언한 실행 파일, Python 본체와 패키지(wheel)를 모아 해시로 이름 붙인 저장소에 둠.
 묶음의 구조는 references/offline.md를 따름.
 """
 
@@ -274,6 +274,30 @@ def model_items(manifest: dict[str, Any], chosen: list[str] | None) -> list[Item
     ]
 
 
+def tool_items(manifest: dict[str, Any], platform: str) -> list[Item]:
+    """manifest에 선언한 실행 파일이며, 이 플랫폼용이 없는 도구는 알리고 건너뜀."""
+    items: list[Item] = []
+    for tool in (manifest.get("downloads") or {}).get("tools") or []:
+        file = tool["platforms"].get(platform)
+        if file is None:
+            print(f"확인: 도구 {tool['id']}에는 {platform}용 파일이 없음")
+            continue
+        name = urllib.parse.unquote(urllib.parse.urlsplit(file["url"]).path.rsplit("/", 1)[-1])
+        items.append(Item(name=name, sha256=file["sha256"], kind="file", url=file["url"], size=file["size"]))
+    return items
+
+
+def used_tools(manifest: dict[str, Any], plugin: Path) -> set[str]:
+    """manifest와 노드 YAML이 쓰는 도구 가운데 스스로 선언하지 않은, 앱이 제공하는 도구임."""
+    used = set((manifest.get("runtime") or {}).get("tools") or [])
+    for pattern in manifest.get("nodes") or ["nodes/*.yaml"]:
+        for path in plugin.glob(pattern):
+            node = yaml.safe_load(path.read_text(encoding="utf-8"))
+            used.update(node.get("tools") or [], node.get("optional_tools") or {})
+    declared = (manifest.get("downloads") or {}).get("tools") or []
+    return used - {tool["id"] for tool in declared}
+
+
 def download(url: str, target: Path) -> None:
     if not url.startswith("https://"):
         raise PackError(f"https 주소가 아님: {url}")
@@ -288,7 +312,8 @@ def download(url: str, target: Path) -> None:
 def store_item(store: Path, item: Item) -> int:
     """파일을 저장소에 넣고 해시를 확인함. 이미 있으면 다시 받지 않음."""
     folder = store / item.sha256[:KEY_LENGTH]
-    name = f"file-{item.name}" if item.name.lower() in RESERVED_NAMES else item.name
+    reserved = item.name.lower() in RESERVED_NAMES or item.name.lower().startswith("content-")
+    name = f"file-{item.name}" if reserved else item.name
     target = folder / name
     if not (target.is_file() and file_sha256(target) == item.sha256):
         folder.mkdir(parents=True, exist_ok=True)
@@ -342,6 +367,8 @@ def collect(pack: Pack, args: argparse.Namespace, plugin: Path, scratch: Path) -
         pack.add(python_item(args.uv, args.platform, str(runtime["python"]), scratch))
     for item in model_items(manifest, [] if args.no_model else args.model):
         pack.add(item)
+    for item in tool_items(manifest, args.platform):
+        pack.add(item)
     downloads = manifest.get("downloads") or {}
     for part in (downloads.get("environment") or {}).get("licenses") or []:
         pack.notices.append(f"  {part['component']}: {part['license']} {part['url']}")
@@ -350,8 +377,10 @@ def collect(pack: Pack, args: argparse.Namespace, plugin: Path, scratch: Path) -
             pack.notices.append(
                 f"  모델 {model['id']}: {model['license']} ({model['commercial_use']}) {model['license_url']}"
             )
-    for tool in runtime.get("tools") or []:
-        print(f"확인: {name}은(는) 외부 도구 {tool}을(를) 씀. --file로 그 압축 파일을 넣어야 함")
+    for tool in downloads.get("tools") or []:
+        pack.notices.append(f"  도구 {tool['id']} {tool['version']}: {tool['license']} {tool['source']}")
+    for tool in sorted(used_tools(manifest, plugin)):
+        print(f"확인: {name}은(는) 앱의 도구 {tool}을(를) 씀. --file로 그 압축 파일을 넣어야 함")
     archive_plugin(plugin, args.output / "plugins" / f"{name}.zip")
     return name
 
