@@ -87,6 +87,7 @@ def train(ctx: RunContext) -> dict[str, str]:
 
 - GPU에 있는 손실을 반복마다 `float()`로 가져오면 학습이 느려집니다. GPU에서 더해 두었다가 `report.loss_due(iteration)`이 참일 때 `report.loss(iteration, 평균, count=더한 수)`로 한 번에 넘깁니다.
 - "여기서 중단"처럼 간격 사이에서 끝나면 `report.flush(iteration)`으로 남은 평균을 보냅니다.
+- SDK 0.1.1부터 한 간격의 손실이 모두 NaN이나 무한대면 `report.loss`와 `report.flush`가 `train.diverged` 오류로 노드를 실패시킵니다. 손실이 정상이어도 모델 값이 깨질 수 있으니, 스냅샷, 체크포인트와 결과를 쓰기 전에 파라미터가 모두 유한한지도 확인하고 아니면 자기 오류 코드로 실패시킵니다. 깨진 모델로 끝까지 학습하면 결과가 정상으로 캐시되고 화면에는 아무것도 보이지 않습니다.
 - `report.metrics`는 `psnr`, `ssim`, `lpips` 가운데 잰 것을 받습니다. 학습 사진으로 쟀으면 `held_out=False`를 넘깁니다. 마지막으로 보낸 값이 노드 결과의 품질 지표로 남습니다. 지표 아래의 글을 바꾸려면 `note`에 자기 번역 키(`sample-train.…`)를 넘기고, 글에는 `{{views}}`와 `{{iteration}}`을 쓸 수 있습니다.
 
 ## 실행할 때 CUDA 확장 컴파일하기
