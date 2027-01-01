@@ -106,6 +106,37 @@ requirements:
   cuda: '13.0'
   min_compute_capability: '7.5'
   min_vram_gb: 6
+  cxx_compiler:        # nvcc가 받는 C++ 컴파일러
+    windows:
+      - { family: msvc, version: '>=14.20, <14.50' }
+    linux:
+      - { family: gcc, version: '<16' }
+```
+
+`requirements.cxx_compiler`는 다음 규칙을 따릅니다.
+
+- OS마다 목록을 두며 그중 하나만 맞으면 됩니다. 앱은 먼저 적은 종류에서 가장 새 버전을 고르고, 여러 MSVC 도구가 나란히 깔려 있으면 범위에 맞는 것을 씁니다. Linux에서 `CXX`로 정한 컴파일러가 맞으면 그것을 먼저 씁니다.
+- 적지 않은 OS에서는 컴파일러가 필요 없다는 뜻입니다. 지원하지 않는 OS는 `requirements.os`로 막습니다.
+- `family`는 Windows에서 `msvc`, Linux에서 `gcc`와 `clang`만 쓸 수 있습니다. `version`은 생략할 수 있습니다. MSVC는 제품 이름이나 `_MSC_VER`가 아니라 도구 버전으로 적습니다. Visual Studio 2019는 14.2x, 2022는 14.3x와 14.4x, 2026은 14.5x입니다.
+- 맞는 것이 없어도 플러그인은 꺼지지 않습니다. 플러그인 창에 경고가 보이고, 컴파일하는 노드만 `plugin.cxx_compiler_missing`이나 `plugin.cxx_compiler_mismatch`로 실패합니다.
+- CUDA 없이 C++만 컴파일하는 노드는 SDK 0.1.1부터 `prepare_cxx_build()`를 부릅니다. 고른 컴파일러의 환경을 맞추고 종류(`family`), 버전(`version`), 실행 파일(`path`)을 돌려주므로, 컴파일러마다 다른 옵션을 정할 수 있습니다. 선언이 없으면 Windows에서는 가장 새 Visual Studio를 쓰고, Linux에서는 아무것도 바꾸지 않고 `None`을 돌려줍니다. `prepare_cuda_build()`는 이것을 스스로 부릅니다.
+
+```python
+import subprocess
+from pathlib import Path
+
+from evova_workstation_plugin import prepare_cxx_build
+
+
+def compile_tool(source: Path, output: Path) -> None:
+    compiler = prepare_cxx_build()
+    if compiler is None:
+        raise RuntimeError("requirements.cxx_compiler를 선언해야 함")
+    if compiler.family == "msvc":
+        command = [str(compiler.path), "/nologo", "/O2", "/EHsc", str(source), f"/Fe:{output}"]
+    else:
+        command = [str(compiler.path), "-O2", str(source), "-o", str(output)]
+    subprocess.run(command, check=True)
 ```
 
 nvcc는 PC에 깔린 것을 기대하지 않고 PyPI 패키지로 받습니다. torch의 CUDA 버전과 같은 버전으로 모두 맞춥니다. CUDA 13.0이면 다음과 같습니다.
@@ -123,7 +154,7 @@ dependencies = [
 ]
 ```
 
-노드에서 torch 확장을 읽기 전에 `prepare_cuda_build`를 부릅니다. 받은 패키지로 `CUDA_HOME`을 만들고 컴파일 결과 폴더와 GPU 종류를 환경 변수로 정합니다. 개발자가 nvcc가 든 CUDA Toolkit을 `CUDA_HOME`으로 정했으면 그것을 씁니다. PC에 깔린 CUDA Toolkit(`CUDA_PATH`)은 torch와 버전이 다를 수 있어 패키지가 없을 때만 씁니다. Windows에서는 `cl`이 PATH에 없으면 가장 새 Visual Studio를 찾아 그 개발자 환경도 불러옵니다(SDK 0.1.1부터). 컴파일러가 없으면 `plugin.cxx_compiler_missing`으로 실패하며, 앱이 설치 방법을 알립니다.
+노드에서 torch 확장을 읽기 전에 `prepare_cuda_build`를 부릅니다. 받은 패키지로 `CUDA_HOME`을 만들고 컴파일 결과 폴더와 GPU 종류를 환경 변수로 정합니다. 개발자가 nvcc가 든 CUDA Toolkit을 `CUDA_HOME`으로 정했으면 그것을 씁니다. PC에 깔린 CUDA Toolkit(`CUDA_PATH`)은 torch와 버전이 다를 수 있어 패키지가 없을 때만 씁니다. C++ 컴파일러의 환경도 함께 맞춥니다(SDK 0.1.1부터).
 
 ```python
 from pathlib import Path
@@ -148,9 +179,9 @@ def load_extension(ctx: RunContext) -> Any:
     )
 ```
 
-- C++ 컴파일러는 PC의 것을 씁니다. Linux는 nvcc가 지원하는 GCC(CUDA 13.0은 15 이하), Windows는 Visual Studio의 C++ 도구가 필요합니다. README에 적습니다.
+- C++ 컴파일러는 PC의 것을 씁니다. Linux는 nvcc가 지원하는 GCC(CUDA 13.0은 15 이하), Windows는 Visual Studio의 C++ 도구가 필요합니다. `requirements.cxx_compiler`와 README에 적습니다.
 - Windows에서 컴파일하려면 다음도 맞춥니다.
-  - Visual Studio 2026은 CUDA 13.4 이상의 nvcc만 받습니다. torch cu130을 쓰면서 Visual Studio 2026을 지원하려면 위의 다섯 패키지를 Windows에서만 13.5로 올립니다. Linux의 torch는 런타임을 13.0으로 고정하므로 그대로 둡니다. 다섯 패키지의 CUDA 버전이 서로 다르면 CUDA 헤더가 컴파일을 거부합니다.
+  - Visual Studio 2026은 CUDA 13.4 이상의 nvcc만 받습니다. torch cu130을 쓰면서 Visual Studio 2026을 지원하려면 위의 다섯 패키지를 Windows에서만 13.5로 올리고, `cxx_compiler`의 범위도 `<14.60`으로 넓힙니다. Linux의 torch는 런타임을 13.0으로 고정하므로 그대로 둡니다. 다섯 패키지의 CUDA 버전이 서로 다르면 CUDA 헤더가 컴파일을 거부합니다.
 
     ```toml
     "nvidia-cuda-nvcc==13.0.*; sys_platform == 'linux'",
