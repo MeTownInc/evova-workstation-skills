@@ -154,7 +154,7 @@ def histogram(ctx: RunContext) -> dict[str, str]:
 ```yaml
 downloads:
   environment:                      # 환경의 크기 추정과 구성 요소의 라이선스
-    size_mb: 4900
+    size_mb: 4900                   # 받을 크기로 보임. wheel들의 크기 합을 MiB로 어림해 적음 (OS마다 다르면 큰 쪽)
     licenses:
       - component: PyTorch
         license: BSD-3-Clause
@@ -310,7 +310,7 @@ def train(ctx: RunContext) -> dict[str, str]:
 ```
 
 - 멈춘 결과는 끝까지 마친 결과와 다른 것으로 캐시됩니다. 같은 그래프를 다시 실행하면 마지막에 알린 체크포인트가 `ctx.resume`으로 들어와 남은 반복을 이어 갑니다. 파라미터를 바꾸면 처음부터 다시 합니다.
-- `ctx.resume`은 앱이 죽은 플러그인을 다시 띄웠을 때도 들어옵니다. 그래서 체크포인트는 중단할 때만이 아니라 중간에도 알립니다.
+- `ctx.resume`은 앱이 죽은 플러그인을 다시 띄웠을 때도 들어옵니다. 그래서 체크포인트는 중단할 때만이 아니라 중간에도 알립니다. 취소하거나 `NodeError`로 실패한 실행의 체크포인트는 다음 실행에 넘어오지 않습니다(`retryable=True`로 앱이 바로 다시 띄울 때는 넘어옵니다). 메모리 부족 같은 오류의 안내에 "이어서 한다"고 적지 않습니다.
 - 체크포인트는 **작업 폴더(`ctx.work_dir`) 안의 파일이나 폴더**여야 하고, 다 쓴 뒤에 알립니다. 이미 알린 파일에 바로 덮어쓰면 쓰는 도중에 죽었을 때 이어 갈 것이 없어지므로, 위 예처럼 다른 이름으로 쓴 뒤 바꿉니다. 폴더는 반복마다 새 이름으로 만들고, 새것을 알린 뒤 앞의 것을 지웁니다.
 - 끝까지 마친 실행의 작업 폴더는 통째로 캐시에 남습니다. 다시 쓰지 않는 체크포인트와 중간 파일은 끝나기 전에 지웁니다. "여기서 중단"한 실행에서는 앱이 체크포인트를 옮기므로 지우지 않습니다.
 - `ctx.finish_early`를 부르지 않고 일찍 끝내면 다 마친 결과로 캐시되어, 다시 실행해도 이어 가지 않습니다.
@@ -320,7 +320,7 @@ def train(ctx: RunContext) -> dict[str, str]:
 
 - 학습 노드는 `ctx.snapshot(path, iteration, total)`을 씁니다. PLY를 `ctx.snapshot_dir` 안에 다 쓴 뒤 알리면 미리보기의 뷰포트에 나타납니다. 다른 폴더의 파일은 무시합니다. 스냅샷은 최근 2개만 남으므로 다른 용도로 다시 읽지 않습니다. 학습을 마친 결과를 보낼 때 `final=True`를 주면 미리보기의 "씬에 추가"가 켜집니다. `view.set_splats`에도 같은 인자가 있습니다.
 - 그 밖의 노드는 `view = ctx.view()`의 `view.set_splats(ply)`(3DGS)나 `view.set_sparse(folder)`(COLMAP 모델 폴더)로 자기 뷰의 뷰포트에 보입니다. 파일은 `ctx.snapshot_dir`에 두고(작업 폴더의 것은 실행이 끝나면 보이지 않음), 보낸 뒤 바로 고치거나 지우지 않습니다. 반복마다가 아니라 몇 초 간격으로 보냅니다.
-- `view.images(...)`로 보내는 그림은 `ctx.snapshot_dir`에 둡니다. 작업 폴더는 노드가 끝나면 이름이 바뀌어, 그 안의 그림은 실행 뒤에 보이지 않습니다.
+- `view.images(...)`로 보내는 새 그림은 `ctx.snapshot_dir`에 둡니다. 이미 프로젝트에 있는 사진은 그 경로를 그대로 보냅니다. 작업 폴더는 노드가 끝나면 이름이 바뀌어, 그 안의 그림은 실행 뒤에 보이지 않습니다.
 - `ctx.metrics`, `view.metric`, `view.plot`은 NaN과 무한대를 보내지 않고 건너뜁니다.
 - pycolmap의 증분식 매핑은 `SparseSnapshots`가 다 쓴 스냅샷만 골라 보냅니다. 폴더를 `ctx.snapshot_dir` 아래에 만들고 매핑 콜백마다 `poll`을 부릅니다. 이 도우미는 자기 폴더의 오래된 스냅샷을 지우므로 다른 파일을 함께 두지 않습니다.
 
@@ -426,4 +426,23 @@ def test_histogram(tmp_path: Path) -> None:
 - 앱은 파라미터의 기본값을 모두 채워 넘기지만, 시험에서는 준 값만 들어 있습니다.
 - 취소는 `cancel_event`를 `set()`한 뒤 부르고 `CancelledError`가 나는지 봅니다. 이어 하기는 `resume=Resume(checkpoint, iteration)`을 넘깁니다.
 - 문서 편집기는 `plugin.render_editor({"entry": "plan", "values": {}, "action": None})`, 상태 항목은 `plugin.render_status(...)`로 시험합니다.
+- 검증기는 `plugin.check`로 시험합니다. 마지막 인자는 취소 신호이고, 통과하면 결과의 `code`가 `None`입니다.
+
+```python
+import threading
+from pathlib import Path
+
+from evova_workstation_plugin import ValidationContext
+
+from sample_cloud.worker import plugin
+
+
+def test_empty_summary_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "summary.json"
+    path.write_bytes(b"")
+    context = ValidationContext(path, "sample-cloud.Summary", 1, False, threading.Event())
+    assert plugin.check("summary", context).code == "sample-cloud.empty_summary"
+```
+
+- 진입점에 노드가 모두 등록됐는지는 `plugin.entries`(속성, 이름 목록)로 봅니다.
 - YAML 선언, 번역 키, 권한은 이 방법으로 확인되지 않습니다. 앱의 플러그인 창에서 개발용으로 연결해 등록되는지 봅니다.

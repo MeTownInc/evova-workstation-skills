@@ -37,13 +37,16 @@ tool_panels:
 | 화면 → 앱 | `{type: 'markers', points, connect}` | 뷰포트에 표시할 월드 좌표의 점(256개까지)입니다. `connect`가 참이면 선으로 잇습니다. 빈 목록을 보내면 지웁니다. |
 | 화면 → 앱 | `{type: 'transform', id, node, matrix}` | 요소 `node`의 월드 변환 앞에 행렬(열 우선, 마지막 행 0, 0, 0, 1)을 곱합니다. `id`는 화면이 정하는 1~128자 문자열이고 `transformed`에 그대로 돌아옵니다. |
 | 앱 → 화면 | `{type: 'transformed', id, ok, error}` | 결과입니다. `error`는 `read_only`, `missing`, `unsupported`, `rejected` 가운데 하나입니다. |
-| 화면 → 앱 | `{type: 'key', key, code, ctrlKey, metaKey, shiftKey, altKey}` | 화면이 쓰지 않는 단축키를 앱에 넘깁니다. |
+| 화면 → 앱 | `{type: 'key', key, code, ctrlKey, metaKey, shiftKey, altKey}` | 화면이 쓰지 않는 단축키를 앱에 넘깁니다. Ctrl/Cmd 조합과 F1~F12만 받습니다. |
 
 - 좌표는 월드 좌표이고 단위는 미터입니다.
 - `transform` 한 번이 앱 전체 실행 취소의 한 단계입니다. 부모 아래 요소도 월드 기준으로 계산하면 앱이 로컬 변환으로 바꿉니다. 부모의 크기가 축마다 달라 위치, 회전, 크기로 나타낼 수 없으면 `unsupported`입니다. 에셋 파일은 바뀌지 않습니다.
 - 클릭의 답은 조금 늦게 올 수 있습니다. 점을 찍는 중에 다른 도구나 단계로 바꾸면 `pick_stop`을 보낸 뒤 `pick_start`를 보내, 앞 클릭의 답이 새 단계에 들어가지 않게 합니다.
 - `transform`을 보낸 뒤 `transformed`가 올 때까지는 같은 변환을 다시 보내지 않습니다. 두 번 보내면 두 번 적용됩니다.
 - `editable`이 거짓이면(읽기 전용으로 연 프로젝트) 점 찍기와 변환이 거절됩니다. 단추를 꺼 둡니다.
+- 초점이 화면 안에 있으면 앱은 Esc를 받지 못하고, `key` 메시지로도 넘길 수 없습니다. 점을 찍는 중이면 화면이 `keydown`의 Esc에서 직접 `pick_stop`을 보냅니다.
+- 탭을 옮겨도 점 찍기는 저절로 끝나지 않습니다. `active: false`를 받으면 `pick_stop`을 보내, 뷰포트의 클릭이 다시 요소 선택이 되게 합니다.
+- `pick_ended`에는 이유가 없습니다. 거리 재기처럼 잰 값을 남기는 도구는 표시만 지우고 값을 남겨도 되지만, 씬이 바뀐 것일 수 있으므로 남긴 점을 새 씬에 이어 쓰지 않습니다.
 
 ## 예: 찍은 점의 높이를 0으로 내리기
 

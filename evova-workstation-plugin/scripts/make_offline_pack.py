@@ -155,9 +155,12 @@ def wheel_items(uv: str, plugin: Path, platform: str, python: tuple[int, int]) -
         "extra": "",
     }
     lock = tomllib.loads((plugin / "uv.lock").read_text(encoding="utf-8"))
-    packages: dict[tuple[str, str], dict[str, Any]] = {
-        (canonicalize_name(package["name"]), package.get("version", "")): package for package in lock["package"]
-    }
+    packages: dict[tuple[str, str], dict[str, Any]] = {}
+    for package in lock["package"]:
+        # 플랫폼마다 출처가 다른 패키지는 이름과 버전이 같은 항목이 여럿이므로, 이 플랫폼의 것만 남김.
+        markers = package.get("resolution-markers", [])
+        if not markers or any(Marker(text).evaluate(environment) for text in markers):
+            packages[canonicalize_name(package["name"]), package.get("version", "")] = package
     ranks = platform_tags(platform, python)
     items: list[Item] = []
     for requirement in locked_packages(uv, plugin):
@@ -187,8 +190,12 @@ def wheel_items(uv: str, plugin: Path, platform: str, python: tuple[int, int]) -
         if best is None:
             raise PackError(f"{requirement.name} {version}: {platform}용 wheel이 없음 (설치할 때 빌드하는 패키지)")
         _, wheel, filename = best
-        # 주소가 없는 wheel의 경로는 패키지의 source에 적힘.
-        local = None if "url" in wheel else wheel.get("path") or package["source"].get("path")
+        local: str | None = None
+        if "path" in wheel:
+            # 플러그인 폴더의 wheel 폴더를 색인으로 쓰면(`format = "flat"`) 경로가 그 폴더 기준임.
+            local = f"{package['source']['registry']}/{wheel['path']}"
+        elif "url" not in wheel:
+            local = package["source"].get("path")
         items.append(
             Item(
                 name=filename,

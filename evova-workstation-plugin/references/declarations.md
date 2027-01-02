@@ -41,8 +41,10 @@ params:
 
 | 필드 | 뜻 |
 |---|---|
-| `cache` | 기본은 `true`입니다. 바깥에 무언가를 쓰는 노드처럼 매번 실행해야 하면 `false`로 둡니다 |
-| `preview_view` | "미리보기" 단추가 여는 뷰입니다. 없으면 출력 타입에 맞는 앱의 기본 미리보기가 열립니다 |
+| `description` | 노드의 (i) 도움말 번역 키입니다 |
+| `tags` | 노드 검색에만 쓰는 낱말입니다. 번역하지 않으므로 한국어와 영어를 함께 적습니다 |
+| `cache` | 기본은 `true`입니다. 바깥에 무언가를 쓰는 노드처럼 매번 실행해야 하면 `false`로 둡니다. 뒤 노드까지 다시 돌게 하지는 않습니다 |
+| `preview_view` | "미리보기" 단추가 여는 뷰입니다. 없으면 첫 출력 포트의 타입에 맞는 앱의 기본 미리보기가 열립니다 |
 | `commands` | 뷰의 단추가 보낼 수 있는 명령입니다 (이름 → `{label}`) |
 | `deprecated` | `true`면 노드 목록에 보이지 않고, 이미 저장한 그래프에서만 계속 동작합니다. 노드를 없애거나 새 ID로 바꿀 때 한동안 이렇게 남깁니다 |
 | `asset_folder`, `training_views`, `param_migrations` | 본 가이드와 [편집기와 이관 예제](editor.md)를 참고합니다 |
@@ -52,6 +54,7 @@ params:
 | 필드 | 뜻 |
 |---|---|
 | `type` | 타입 ID입니다. 필수입니다 |
+| `label`, `description` | 포트 이름과 (i) 도움말의 번역 키입니다 |
 | `optional` | 입력을 잇지 않아도 됩니다. 이때 `ctx.inputs`에 그 이름이 없으므로 `"masks" in ctx.inputs`로 확인한 뒤 읽습니다 |
 | `requires` | 입력이 받는 태그 값입니다 (태그 → 값 목록) |
 | `tags` | 출력에 늘 붙는 태그입니다 (태그 → 값) |
@@ -80,12 +83,52 @@ outputs:
 | `core.ImageSet` | 폴더. `image_set.json`의 `images[].path`가 프로젝트 기준 상대 경로입니다. 사진이 폴더 안에 있지 않을 수 있습니다. 내는 방법은 아래 "사진 묶음을 내는 노드"에 있습니다 |
 | `core.MaskSet` | 폴더. 사진마다 `<사진 이름>.png`(8비트 회색, 255는 쓰는 곳, 0은 무시하는 곳)입니다. `a/b.jpg`의 마스크는 `a/b.jpg.png`이고, 사진 이름은 `core.ImageSet` 경로들의 공통 부모 폴더 기준입니다 |
 | `colmap.Sparse` | 폴더. COLMAP 모델 파일(`cameras`, `images`, `points3D`의 `.bin`이나 `.txt`)과 `sparse.json`입니다. 카메라, 사진, 점이 하나도 없는 모델은 검사에서 실패합니다 |
-| `core.GaussianModel` | PLY 파일 하나 |
+| `core.GaussianModel` | PLY 파일 하나. 열과 값은 아래 "표준 3DGS PLY"에 있습니다 |
 | `core.GaussianCompressedPly`, `core.GaussianSpz`, `core.GaussianSog`, `core.GaussianGltf`, `core.GaussianUsd` | 파일 하나 |
 | `core.Mesh` | 파일 하나 |
-| `core.File`, `core.Directory` | 형식을 정하지 않은 파일이나 폴더. 실험할 때 쓰며, 앱은 "타입 미검증 연결"로 보입니다 |
+| `core.File`, `core.Directory` | 형식을 정하지 않은 파일이나 폴더. 실험할 때 쓰며, 앱은 "타입 미검증 연결"로 보입니다. 저장 형태(파일이나 폴더)가 같으면 자기 타입의 출력도 이 입력에 이어집니다 |
 | `core.SfmReconstruction`, `core.Gaussians` | 저장 형태가 없는 특성입니다. 입력에만 쓰며, 이 특성을 가진 타입을 모두 받습니다 |
 | `core.Any` | 무엇이든 받는 입력용 타입입니다. 출력에는 쓰지 않습니다 |
+
+### 표준 3DGS PLY
+
+`schema: std3dgs`인 PLY는 `vertex` 요소에 다음 열을 둡니다. 열은 이름으로 찾으므로 순서는 상관없습니다.
+
+| 열 | 값 |
+|---|---|
+| `x`, `y`, `z` | 중심 |
+| `f_dc_0..2` | SH 0차 계수. 화면의 색은 `0.28209479 × f_dc + 0.5`입니다 |
+| `f_rest_0..` | SH 1차 이상의 계수. 채널마다 이어서 R 전부, G 전부, B 전부의 순서입니다. 1차면 9개, 2차면 24개, 3차면 45개이고, 0차면 적지 않습니다 |
+| `opacity` | sigmoid를 적용하기 **전**의 값(logit) |
+| `scale_0..2` | 축마다 표준편차의 자연로그 |
+| `rot_0..3` | 회전 quaternion `w, x, y, z`. 정규화하지 않아도 됩니다 |
+
+- 쓸 때는 `binary_little_endian`, `float`로 씁니다. 읽을 때는 big endian, ASCII, `double`, `nx`처럼 남는 열도 올 수 있습니다. 다른 도구가 만든 파일을 사용자가 이을 수 있기 때문입니다.
+- 실행 뒤의 검사는 파일이 `ply`로 시작하는지만 봅니다. 열이 빠지거나 값이 NaN인 파일도 통과하므로 노드가 직접 확인합니다. 점이 0개인 파일도 통과하지만 화면에는 아무것도 보이지 않습니다.
+- 출력 포트는 빠짐없이 돌려줘야 하므로, 고른 점만 내는 포트는 고른 점이 없을 때 점이 0개인 PLY를 냅니다. 가짜 점을 넣지 않습니다.
+
+```python
+from pathlib import Path
+
+import numpy as np
+from numpy.typing import NDArray
+
+
+def write_gaussian_ply(path: Path, columns: dict[str, NDArray[np.float32]]) -> None:
+    """열 이름마다 길이가 같은 1차원 배열을 받아 씀."""
+    count = len(columns["x"])
+    rows = np.empty(count, dtype=[(name, "<f4") for name in columns])
+    for name, values in columns.items():
+        rows[name] = values
+    header = ["ply", "format binary_little_endian 1.0", f"element vertex {count}"]
+    header += [f"property float {name}" for name in columns]
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as file:
+        file.write(("\n".join([*header, "end_header"]) + "\n").encode("ascii"))
+        rows.tofile(file)
+```
+
+### SfM 결과의 사진 위치
 
 `sparse.json`의 형식입니다. 모델의 사진 이름은 `image_root` 기준 상대 경로이고, `base`가 `project`면 프로젝트 폴더, `artifact`면 이 결과 폴더가 시작점입니다. `colmap.Sparse`를 읽는 노드는 사진 폴더를 추측하지 말고 이 값을 씁니다. Python에서는 `ctx.sparse(port)`가 이 파일을 읽어 줍니다.
 
@@ -181,7 +224,7 @@ label: sample-cloud.types.depth_sparse
 
 - `kind`는 파일 형식이면 `format`, 분류만 나타내면 `trait`입니다. `format`에는 `storage`(`file`이나 `directory`)가 필요합니다.
 - `extends`는 이미 있는 타입에 데이터를 더할 때 씁니다. 원래 타입을 받는 노드에 그대로 이어지므로, 원래 형식을 온전히 지키고 파일만 더해야 합니다.
-- `validator: plugin:<이름>`은 `format`에만 쓸 수 있고, 이름은 소문자로 시작하는 소문자, 숫자, `_`입니다. 일반 검사는 60초, 정밀 검사는 30분 안에 끝나야 합니다. 검사 함수의 `ctx`에는 `path`, `type_id`, `version`, `deep`, `cancelled`가 있고, 오래 걸리는 검사는 `ctx.cancelled`를 확인해 일찍 끝냅니다.
+- `validator: plugin:<이름>`은 `format`에만 쓸 수 있고, 이름은 소문자로 시작하는 소문자, 숫자, `_`입니다. 일반 검사는 60초, 정밀 검사는 30분 안에 끝나야 합니다. 검사 함수의 `ctx`에는 `path`, `type_id`, `version`, `deep`, `cancelled`가 있고, 오래 걸리는 검사는 `ctx.cancelled`를 확인해 일찍 끝냅니다. 거부할 때는 `ctx.invalid("sample-cloud.bad_row", row=3)`처럼 번역 키와 글의 `{{row}}`에 들어갈 값을 넘깁니다.
 - `implements: [core.Gaussians]`는 그 특성을 받는 노드에 이어지게 합니다. 특성을 받는 노드도 형식마다 읽는 코드가 필요하므로, 앱의 노드가 새 형식을 읽지는 못합니다. 앱의 노드에 이으려면 앱이 읽는 타입으로 바꾸는 변환기를 함께 냅니다.
 
 ## 변환기
@@ -316,7 +359,25 @@ widgets:
   renders: {kind: images, label: sample-cloud.views.train.renders}
 ```
 
+앱은 노드가 끝나거나 결과가 캐시에서 올 때, 뷰에 아래 ID의 위젯이 있으면 출력으로 채웁니다. 코드는 필요 없습니다. 출력 포트를 적은 순서로 보고, 위젯마다 처음 맞는 출력만 씁니다.
+
+| 위젯 ID | 출력 타입 | 내용 |
+|---|---|---|
+| `viewport` | 3DGS, `colmap.Sparse` | 3D 화면. 3DGS면 "씬에 추가"도 켜집니다 |
+| `splats` (`metric`) | `core.GaussianModel` | splat 수 |
+| `cameras`, `points` (`metric`) | `colmap.Sparse` | 등록된 사진 수, 점 수 |
+| `features` (`features`) | `colmap.Sparse` | 사진과 특징점 |
+| `images` (`images`) | `core.ImageSet` | 사진 목록 |
+| `files` (`files`) | 그 밖의 타입 | 파일 목록 |
+
+- 3DGS를 내는 후처리 노드는 `viewport` 위젯만 두면 됩니다. 같은 파일을 `ctx.snapshot_dir`에 복사해 `view.set_splats`로 보낼 필요가 없습니다. 3DGS 출력이 둘이면 보일 것을 먼저 적습니다.
+- 위 ID에 노드가 다른 내용을 보내면 끝날 때 출력으로 바뀝니다. 다른 사진을 보이는 `images` 위젯이라면 ID를 `rejected_photos`처럼 다르게 짓습니다.
+- 노드가 `ctx.view()`로 직접 보낸 내용(수치, 그래프, 글, 사진)은 그 실행의 기록에만 남습니다. 다음 실행에서 결과가 캐시에서 오면 위 표의 위젯만 채워지고 나머지는 비어 보입니다. 다시 볼 값은 출력 파일에도 남기고, 꼭 늘 보여야 하는 것은 출력을 읽어 보이는 `cache: false` 노드로 나눕니다.
+- `button`은 노드가 실행 중일 때만 누를 수 있습니다. 실행이 끝난 뒤 보기를 바꾸는 단추로는 쓸 수 없습니다. 전과 후처럼 여러 3DGS를 바꿔 보게 하려면 모두 출력으로 내어 사용자가 미리보기 노드를 하나씩 잇게 합니다.
+- 표와 막대그래프 위젯은 없습니다. 사진마다의 값은 `ViewImage`의 설명으로, 분포는 `plot`에 칸마다 양쪽 끝 점 두 개를 보내 계단 모양으로 그립니다. x가 같은 점을 여러 개 보내도 됩니다.
+- `plot`은 선마다 점 2,000개까지 보이고, 넘으면 사이의 점을 솎습니다. `images`는 한 번에 2,000장 이하로 보냅니다. 목록 전체가 1 MiB를 넘으면 그 변경이 버려집니다.
+- `text`의 글은 값을 넣은 뒤 Markdown으로 읽습니다. 파일 이름처럼 밖에서 온 값의 `*`나 `_`는 서식이 될 수 있습니다.
 - `scene`은 보통 적지 않습니다. 뷰포트가 있으면 자기 씬(`own`), 없으면 `none`입니다. `scene: {ref: core.edit}`는 사용자가 편집 중인 씬을 다른 카메라로 보는 뷰입니다.
-- `view.images`에 보내는 파일은 `ctx.snapshot_dir`에 다 쓴 뒤 보냅니다. 작업 폴더의 파일은 실행이 끝나면 보이지 않습니다 ([실행 중인 노드](node-runtime.md)의 "만드는 중의 결과 보이기"). 설명은 `ViewImage(path, caption)`로 붙이며 번역하지 않습니다.
+- `view.images`에는 프로젝트 안의 파일이면 복사하지 않고 그 경로를 그대로 보냅니다(입력 사진은 `ctx.project_dir / item["path"]`). 큰 사진은 앱이 줄여 보입니다. 새로 만든 그림은 `ctx.snapshot_dir`에 다 쓴 뒤 보냅니다. 작업 폴더의 파일은 실행이 끝나면 보이지 않습니다 ([실행 중인 노드](node-runtime.md)의 "만드는 중의 결과 보이기"). 설명은 `ViewImage(path, caption)`로 붙이며 번역하지 않습니다.
 - 단추를 둔 뷰를 쓰는 노드는 그 명령을 `commands`에 모두 선언해야 합니다.
 - 3DGS 학습 노드는 새 뷰를 만들기 전에 앱의 `core.train_preview`로 충분한지 봅니다. 뷰포트, 진행, "여기서 중단", 사진 비교가 이미 있고, `loss`(선 이름도 `loss`), `splats`, `psnr`, `ssim`, `lpips` 위젯을 채우면 됩니다. 지표의 변화를 보이는 선 그래프 `psnr_history`(선 `psnr`)와 `similarity_history`(선 `ssim`, `lpips`), 지표 아래의 글 `metrics_note`도 있습니다.

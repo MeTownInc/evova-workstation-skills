@@ -47,7 +47,7 @@ file_views:
 | 앱 → 화면 | `{type: 'content', bytes}` | 파일 내용 `ArrayBuffer`이며, 파일이 없거나 256 MiB보다 크면 `null`입니다. 쓰기, 실행 취소, 다시 실행 뒤에도 다시 옵니다. `content: bytes`(기본) 화면에만 옵니다. |
 | 앱 → 화면 | `{type: 'stream', url, size}` | `content: url` 화면에 `content` 대신 옵니다. `url`은 그 파일만 읽는 읽기 전용 주소이고 파일이 없으면 `null`, `size`는 바이트 수입니다. |
 | 앱 → 화면 | `{type: 'active', active}` | 탭이 보이는지입니다. 고르지 않은 탭도 화면이 남아 있으므로, 소리나 애니메이션은 `false`일 때 멈춥니다. |
-| 앱 → 화면 | `{type: 'theme', theme}` | `theme.vars`는 `--color-surface` 같은 CSS 사용자 속성의 지금 값입니다. 색, 간격, 반지름, 크기, 글꼴 토큰이 들어 있습니다. |
+| 앱 → 화면 | `{type: 'theme', theme}` | `theme.vars`는 `--color-surface` 같은 CSS 사용자 속성의 지금 값입니다. 색, 간격, 반지름, 크기, 글꼴 토큰이 들어 있습니다. `theme.name`은 `light`나 `dark`입니다. 쓸 수 있는 이름은 아래 "글과 테마"에 있습니다. |
 | 화면 → 앱 | `{type: 'write', id, bytes}` | 파일 전체를 새 내용으로 씁니다. `id`는 64자 이하 문자열입니다. |
 | 앱 → 화면 | `{type: 'written', id, ok}` | 쓰기 결과입니다. |
 | 화면 → 앱 | `{type: 'key', key, code, ctrlKey, metaKey, shiftKey, altKey}` | 화면이 쓰지 않는 단축키를 앱에 넘깁니다. Ctrl/Cmd 조합과 F1~F12만 받습니다. |
@@ -144,11 +144,27 @@ async function readRange(url, start, end) {
 - 한 번의 `write`가 앱 전체 실행 취소의 한 단계입니다. 화면이 자기 실행 취소 기록을 따로 두지 말고, 실행 취소는 앱에 넘겨(`key` 메시지) 다시 오는 `content`로 화면을 갱신합니다. 입력마다 쓰지 말고 편집 단위(입력을 마칠 때, 끌기를 마칠 때)로 씁니다.
 - 쓴 내용은 프로젝트를 저장할 때 디스크에 반영됩니다. 그 전에 오는 `content`는 저장하지 않은 내용입니다.
 - 지금 내용과 같은 내용을 쓰면 이력에 남지 않습니다.
+- `written`과 그 쓰기로 다시 오는 `content`의 순서는 정해져 있지 않습니다. 쓰기가 끝나기 전에 온 `content`로 입력 중인 칸을 덮어쓰지 않게 합니다.
+- 프로젝트를 저장하게 하는 메시지는 없습니다. 저장 단추를 만들지 말고, Ctrl+S를 `key` 메시지로 넘깁니다. 입력 중인 칸이 있으면 먼저 `write`를 보내고 `written`을 받은 뒤 넘깁니다.
 
 ## 글과 테마
 
 - 화면의 글은 플러그인의 `locales/<언어>.json`을 화면이 `fetch`로 읽어 씁니다. `init.language`의 언어가 없으면 기준 언어(`ko`)를 씁니다.
 - 앱의 글꼴 파일은 화면에서 쓸 수 없습니다. `font-family: var(--font-family-ui, system-ui, sans-serif)`처럼 대체 글꼴을 함께 적습니다.
+- 색은 아래 토큰을 씁니다. 두 테마의 값이 이미 들어 있으므로 색을 두 벌 만들 필요가 없습니다.
+
+| 쓰는 곳 | 토큰 |
+|---|---|
+| 바탕, 떠 있는 면, 들어간 면, 올린 줄 | `--color-surface`, `--color-surface-raised`, `--color-surface-sunken`, `--color-surface-hover` |
+| 글, 흐린 글, 끈 글 | `--color-text`, `--color-text-secondary`, `--color-text-disabled` |
+| 경계, 진한 경계, 초점 | `--color-border`, `--color-border-strong`, `--color-focus-ring` |
+| 강조, 강조 위의 글, 고른 줄 | `--color-accent`, `--color-accent-hover`, `--color-on-accent`, `--color-selection` |
+| 상태 | `--color-success`, `--color-warning`, `--color-danger`, `--color-info`. 끝에 `-surface`를 붙이면 바탕색입니다(`info` 제외) |
+| 반지름, 높이 | `--radius-control`, `--radius-panel`, `--control-height-sm`, `--control-height-md` |
+| 간격 | `--space-tight`, `--space-compact`, `--space-control-gap`, `--space-panel-gutter`, `--space-section` |
+| 글꼴 | `--font-family-ui`, `--font-family-mono`, `--font-size-caption`, `--font-size-label`, `--font-size-body`, `--font-size-title` |
+
+- 스크롤 막대와 입력란의 기본 모양도 맞추려면 `document.documentElement.style.colorScheme = theme.name`으로 정합니다.
 - `theme` 메시지를 받기 전과 받지 못한 토큰에 대비해 CSS 변수에 기본값을 적습니다.
 - 해상도와 파일 크기처럼 짧은 정보 여럿을 한 줄에 보일 때는 가운뎃점(`·`) 같은 글자로 잇지 않고, 항목마다 요소를 두고 사이에 `--color-border` 색의 세로선을 긋습니다. 앱 화면과 같은 규칙입니다.
 - 화면을 끌어 옮기는 보기라면 그림 요소에 `pointer-events: none`을 주고 `dragstart`를 막습니다. 그러지 않으면 끌기가 브라우저의 이미지 끌어 놓기로 바뀌어 화면이 옮겨지지 않습니다.

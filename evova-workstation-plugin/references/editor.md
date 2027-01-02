@@ -43,6 +43,44 @@ def plan(ui: Editor) -> None:
 
 호스트가 입력과 저장, 실행 취소를 처리합니다. 평면 JSON 값은 `ui.values`로 읽습니다. 한 번에 위젯 128개, 글 하나에 4,096자까지 구성할 수 있습니다. 쓸 수 있는 위젯은 위 예의 `label`, `text`, `slider`, `toggle`, `button`이 전부입니다. `extension`은 `.이름.json` 형식이고 `.scene.json`은 앱이 씁니다. 편집기는 32개까지 선언합니다. 각 요청은 새 워커에서 처리되므로 이전 요청의 전역 변수에 의존하지 않습니다. 버튼 요청에서만 `ui.set`으로 값 변경을 제안합니다. 문서가 그 사이 바뀌면 응답을 적용하지 않습니다.
 
+### 노드에서 문서 읽기
+
+문서 파일은 다음 모양의 JSON입니다. 편집기의 값은 `values` 안에 있습니다. 한 번도 바꾸지 않은 위젯의 값은 없을 수 있으므로 기본값을 정해 읽습니다.
+
+```json
+{
+  "format": 1,
+  "id": "3f0c6c1e-6f5e-4d0c-9d61-0f2f4f1f6a55",
+  "editor": "sample-cloud.plan",
+  "values": { "subject": "현관", "samples": 8, "reviewed": true }
+}
+```
+
+문서를 받는 전용 포트나 파라미터는 없습니다. `paths` 파라미터로 받고, 파일이 자기 편집기의 문서인지 확인합니다. `extensions`는 마지막 점 뒤만 비교하므로 `plan.json`이 아니라 `json`으로 적습니다.
+
+```yaml
+params:
+  plans: {type: paths, select: [files], extensions: [json], label: sample-cloud.plans}
+```
+
+```python
+import json
+from pathlib import Path
+from typing import Any
+
+from evova_workstation_plugin import NodeError
+
+
+def read_plan(path: Path) -> dict[str, Any]:
+    document: dict[str, Any] = json.loads(path.read_text("utf-8"))
+    if document.get("editor") != "sample-cloud.plan":
+        raise NodeError("sample-cloud.not_a_plan", {"name": path.name})
+    return document["values"]
+```
+
+- 편집기에서 바꾼 값은 프로젝트를 저장할 때 파일에 쓰입니다. 노드는 파일을 읽으므로 저장한 뒤 실행해야 합니다.
+- 캐시 키에는 파일의 내용이 들어가지 않습니다. 문서를 고쳐 저장한 뒤에는 "이 노드부터 다시 실행"을 골라야 한다고 노드 설명에 적습니다.
+
 ### 추가 메뉴 항목
 
 사용자는 콘텐츠 패널을 우클릭해 "추가" 메뉴에서 문서를 만듭니다. 앱은 편집기마다 항목을 자동으로 만들지 않으므로, 편집기를 둔 플러그인은 항목을 선언해야 사용자가 문서를 만들 수 있습니다. 권한 목록에 `create_items`를 더하고 `create/plan.yaml`을 둡니다. 다른 패턴을 쓰려면 manifest 최상위에 `create: [menus/*.yaml]`처럼 적습니다.
@@ -101,4 +139,7 @@ params:
 
 기존 그래프에서 판을 생략한 노드는 1판입니다. 한 단계가 추가되어 현재 파라미터는 2판이 됩니다. 이후 변경은 기존 단계를 유지하고 끝에 추가합니다. 이관은 이름 변경에 한정합니다. 단위나 타입이 바뀌면 새 이름에 기존 값을 그대로 적용해도 되는지 먼저 판단합니다. 값 변환이 필요하면 별도 변환 절차를 마련합니다.
 
-앱에서 사용자가 이관을 선택하면 한 그래프의 변경을 함께 실행 취소할 수 있습니다. 이전 키와 새 키가 동시에 있는 경우, 공급자가 사라진 경우, 더 최신 문서를 이전 공급자로 열었을 때를 구분해 확인합니다.
+- 이관은 저절로 되지 않습니다. 옛 그래프는 그대로 열리지만 실행 전 검사에서 막히고, 사용자가 그래프의 "파라미터 이관"을 누르면 그래프 전체의 이름이 한 번에 바뀝니다. 한 번에 실행 취소할 수 있습니다.
+- 결과가 그대로면 노드 `version`은 올리지 않습니다. 파라미터의 판은 `param_migrations`의 단계 수로 정해지고 노드 `version`과 별개입니다.
+- 이름을 가리키는 다른 곳도 새 이름으로 바꿉니다: `visible_when`, `training_views.eval_split`, 모델의 `used_by.params`, `optional_tools`의 `when`.
+- 이전 키와 새 키가 동시에 있는 경우, 공급자가 사라진 경우, 더 최신 문서를 이전 공급자로 열었을 때를 구분해 확인합니다.

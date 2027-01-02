@@ -35,6 +35,10 @@ renderer:
 | `globals` | splat마다가 아니라 모델에 하나인 값입니다. 필수 열 `property`의 `row`번째(0~15) splat에서 읽습니다 |
 | `params` | 사용자가 씬 요소마다 바꾸는 값입니다. `bool`, `int`, `float`이고 `label`은 번역 키입니다. `int`와 `float`에는 `default`, `min`, `max`가 모두 필요하고, `step`은 선택입니다(기본은 `int` 1, `float` 범위의 1/100). 불리언은 셰이더에 0이나 1로 옵니다 |
 
+- 파라미터에는 색 타입, `description`, `visible_when`, `toggle`이 없습니다. 색은 0~1의 `float` 세 개로 나눕니다. 입력은 수 칸이며 `step`은 한 번에 바뀌는 크기입니다.
+- 사용자는 씬 요소를 고르고 "속성"의 "렌더러"에서 렌더러와 파라미터를 바꿉니다. 노드 미리보기에서는 렌더러만 고를 수 있습니다.
+- 표준 3DGS 열만 요구하는 렌더러는 앱의 표준 렌더러와 필수 열 수가 같아, 저절로 기본값이 되지 않습니다. 사용자가 요소마다 고르거나 설정의 "렌더러 기본값"에서 정합니다.
+
 `source.constant(i)`의 순서는 선택 열 묶음마다 실제로 있는 열의 수, `globals`, `params`입니다. 위 예에서는 0이 `f_rest_`의 열 수, 1이 `background_weight`, 2가 `gain`입니다. 슬롯은 128개, 상수는 256개까지입니다.
 
 ## 셰이더
@@ -65,7 +69,7 @@ struct SampleRender : ISplatRenderer
         uint restCount = uint(source.constant(CONSTANT_F_REST_COUNT));
         float3 sh = evaluateSh3(source, index, g.dc, SLOT_F_REST_0, restCount, view.localViewDirection(g.center));
         result.color = float4(max(sh + 0.5, 0.0), g.opacity * weight);
-        // 아래 두 줄은 weighted_sum에서만 씀.
+        // 아래 두 줄은 weighted_sum에서만 쓰고, sorted_alpha면 빼고 a에는 불투명도만 넣음.
         setCutoffOpacity(result, g.opacity);
         result.extra.y = source.constant(CONSTANT_BACKGROUND_WEIGHT);
         return true;
@@ -97,6 +101,21 @@ void preprocessSampleRender(uint3 threadId: SV_DispatchThreadID)
 | `evaluateSh1(source, index, dc, 첫 슬롯, 열 수, 방향)` | 1채널 SH의 값 |
 | `view.localViewDirection(중심)` | 카메라에서 splat으로 가는 방향 (모델 좌표) |
 | `worldNormal(view, normal)`, `shortestAxis(크기, 회전)`, `toViewerAt(view, 월드 위치)`, `faceTowards(normal, 방향)` | 조명 계산에 쓰는 방향들 |
+
+`SplatView view`의 필드입니다. 모든 인터페이스 판에서 읽을 수 있습니다.
+
+| 필드 | 뜻 |
+|---|---|
+| `world`, `worldToLocal` (`float4x4`) | 모델 좌표에서 월드 좌표로, 그 반대로 가는 변환. 월드 위치는 `mul(view.world, float4(g.center, 1.0)).xyz`이고 단위는 미터입니다 |
+| `worldScale` (`float`) | `world`의 길이 배율 |
+| `cameraPosition`, `cameraForward` (`float3`) | 월드 좌표의 카메라 위치와 보는 방향(단위 벡터) |
+| `orthographic` (`uint`) | 직교 투영이면 1 |
+| `view`, `projection` (`float4x4`) | 월드에서 카메라로, 카메라에서 화면으로 가는 변환 |
+| `imageSize` (`float2`) | 그림의 크기 (픽셀) |
+
+- 조명을 받지 않는 렌더러의 `result.color.rgb`는 화면에 보이는 sRGB 값입니다. 학습한 SH의 색과 직접 정한 색을 그대로 섞습니다.
+- 씬의 위쪽 축은 셰이더에 오지 않습니다. 높이를 쓰는 렌더러는 축을 고르는 파라미터를 둡니다. 새 씬은 Z가 위입니다.
+- 색은 splat마다 하나입니다. 등고선처럼 픽셀 단위의 무늬는 splat 크기만큼 번집니다.
 
 `f_rest_` 열은 3DGS PLY처럼 채널마다 이어진 순서(R의 계수 전부, G, B)로 읽습니다.
 
@@ -183,5 +202,5 @@ result.color = float4(linearToSrgb(shadeScene(s, position, toViewer)), g.opacity
 
 ## 확인
 
-- 플러그인 창의 개발자 모드에서 폴더를 개발용으로 연결합니다. 셰이더가 컴파일되지 않으면 플러그인이 꺼지고 컴파일러 메시지가 꺼진 이유에 보입니다.
+- 플러그인 창의 개발자 모드에서 폴더를 개발용으로 연결합니다. 셰이더가 컴파일되지 않으면 플러그인이 꺼지고 컴파일러 메시지가 꺼진 이유에 보입니다. `splat_preprocess` 모듈은 앱에 들어 있어 앱 없이는 컴파일을 확인할 수 없습니다.
 - 필수 열이 있는 PLY를 넣어 렌더러가 저절로 골라지는지, 파라미터를 바꾸면 바로 반영되는지, 요소를 옮기고 돌리고 크기를 바꿔도 모양이 유지되는지 봅니다.
