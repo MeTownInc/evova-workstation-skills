@@ -173,6 +173,7 @@ def check_summary(ctx):
 
 ## 설치와 전달
 
+- 플러그인을 만들거나 고친 뒤에는 사용자에게 앱에서 할 일을 순서대로 알립니다: 개발용 폴더 연결, 권한 승인, 환경 받기, 파일을 고친 뒤의 "설치본 다시 확인". 새로 더한 권한은 이유도 함께 알립니다. 순서와 고친 것마다 할 일은 [개발 중 연결과 권한 승인](references/package.md#개발-중-연결과-권한-승인)에 있습니다.
 - Slang 렌더러는 `renderer`에 인터페이스와 셰이더 경로, 진입점, 속성 및 파라미터를 선언하고 `shaders` 권한을 검토합니다. 필드 전체와 셰이더 예제는 [렌더러 참고](references/renderer.md)에 있습니다.
   - 조명을 읽는 렌더러(인터페이스 3판의 `per_splat`, `per_pixel`)는 `shadeScene`이 돌려주는 색을 씁니다. 이 색에는 라이트 목록, 고른 주변광과 주변광에 붙은 HDR 환경 맵의 split-sum 조명이 모두 들어 있으므로, 환경 맵을 따로 읽지 않아도 됩니다. `lighting().environment`가 `ENVIRONMENT_CUBE`면 환경 맵이 켜진 것이고, 환경 맵 텍스처와 기울기는 셰이더가 직접 다루지 않습니다(재질 값에 대한 기울기만 흐릅니다).
 - 로컬 폴더는 `dir+file:./sample-cloud`, 아카이브는 `archive+file:./sample-cloud.zip`, Git은 `git+https://example.org/team/cloud.git@v1#plugins/sample-cloud`처럼 지정합니다. ZIP 또는 TAR 안의 상대 경로, manifest 위치와 링크를 확인합니다.

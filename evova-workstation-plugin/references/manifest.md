@@ -113,7 +113,7 @@ updates:
 | `plugin.capability_missing` | 쓰는 기능이 `permissions`에 없습니다 |
 | `plugin.license_missing` | `plugin.license`가 없습니다 |
 | `plugin.approval_required` | 오류가 아닙니다. 사용자가 권한을 허용해야 합니다 |
-| `plugin.package_mismatch` | 패키지의 파일을 모두 읽지 못했거나 내용이 바뀌었습니다. 폴더 안에 심볼릭 링크나 정션이 있거나 파일과 폴더가 20,000개를 넘으면 개발용 연결에서도 이 이유로 꺼집니다. 데이터셋 링크와 학습 결과를 플러그인 폴더 밖에 둡니다 (`.git`, `.svn`, `.venv`, `__pycache__`, `node_modules`는 세지 않음) |
+| `plugin.package_mismatch` | 패키지의 파일을 모두 읽지 못했거나 내용이 바뀌었습니다. 폴더 안에 심볼릭 링크나 정션이 있거나 파일과 폴더가 20,000개를 넘으면 개발용 연결에서도 이 이유로 꺼집니다. 개발용 연결에서 파일을 고친 뒤 노드를 실행할 때 나왔다면 "설치본 다시 확인"을 누릅니다([개발 중 연결](package.md#개발-중-연결과-권한-승인)). 데이터셋 링크와 학습 결과를 플러그인 폴더 밖에 둡니다 (`.git`, `.svn`, `.venv`, `__pycache__`, `node_modules`는 세지 않음) |
 | `plugin.requirement_*` | `requirements`가 이 PC에 맞지 않습니다 |
 | `plugin.dependency_missing` | `depends`에 적은 플러그인이 없거나 꺼져 있습니다 |
 | `plugin.tool_unknown` | 노드가 앱도 모르고 선언하지도 않은 실행 파일을 씁니다 |
