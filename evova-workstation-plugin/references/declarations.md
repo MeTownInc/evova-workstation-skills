@@ -76,9 +76,9 @@ outputs:
 
 | 타입 | 저장 형태 |
 |---|---|
-| `core.ImageSet` | 폴더. `image_set.json`의 `images[].path`가 프로젝트 기준 상대 경로입니다. 사진이 폴더 안에 있지 않을 수 있습니다 |
+| `core.ImageSet` | 폴더. `image_set.json`의 `images[].path`가 프로젝트 기준 상대 경로입니다. 사진이 폴더 안에 있지 않을 수 있습니다. 내는 방법은 아래 "사진 묶음을 내는 노드"에 있습니다 |
 | `core.MaskSet` | 폴더. 사진마다 `<사진 이름>.png`(8비트 회색, 255는 쓰는 곳, 0은 무시하는 곳)입니다. `a/b.jpg`의 마스크는 `a/b.jpg.png`이고, 사진 이름은 `core.ImageSet` 경로들의 공통 부모 폴더 기준입니다 |
-| `colmap.Sparse` | 폴더. COLMAP 모델 파일(`cameras`, `images`, `points3D`의 `.bin`이나 `.txt`)과 `sparse.json`입니다 |
+| `colmap.Sparse` | 폴더. COLMAP 모델 파일(`cameras`, `images`, `points3D`의 `.bin`이나 `.txt`)과 `sparse.json`입니다. 카메라, 사진, 점이 하나도 없는 모델은 검사에서 실패합니다 |
 | `core.GaussianModel` | PLY 파일 하나 |
 | `core.GaussianCompressedPly`, `core.GaussianSpz`, `core.GaussianSog`, `core.GaussianGltf`, `core.GaussianUsd` | 파일 하나 |
 | `core.Mesh` | 파일 하나 |
@@ -99,6 +99,73 @@ outputs:
 }
 ```
 
+### 사진 묶음을 내는 노드
+
+앞 노드의 사진에서 골라내거나 순서를 바꾸는 노드는 사진을 복사하지 않고 목록만 새로 씁니다. `images`의 항목을 그대로 옮기면 해시와 원래 이름도 함께 남습니다.
+
+```python
+import json
+from typing import Any
+
+from evova_workstation_plugin import NodeError, RunContext
+
+
+def keep_every(ctx: RunContext) -> dict[str, str]:
+    data: dict[str, Any] = json.loads((ctx.input_path("images") / "image_set.json").read_text("utf-8"))
+    data["images"] = data["images"][:: int(ctx.param("every", 2))]
+    if not data["images"]:
+        raise NodeError("sample-cloud.no_images")
+    out = ctx.output_path("images")
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "image_set.json").write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+    return {"images": str(out)}
+```
+
+```json
+{
+  "version": 1,
+  "images": [
+    {"path": "assets/room/0001.jpg", "sha256": "0a4067b11ce1e23d5229203f11c718a823060d15a4b23fa2372a7d4b77cbbc60", "size": 2483120}
+  ]
+}
+```
+
+| 필드 | 뜻 |
+|---|---|
+| `images[].path` | 프로젝트 기준 상대 경로(`/` 구분). 프로젝트 안에 있는 파일이어야 합니다 |
+| `images[].sha256`, `size` | 파일의 해시(소문자)와 바이트 수. 필수입니다 |
+| `images[].original_name` | 앱이 사본의 이름을 ASCII로 바꿨을 때의 원래 이름 (선택) |
+| `images[].video`, `videos` | 동영상에서 뽑은 프레임이면 `{source, time}`(`videos`의 순번과 시각 초)과 `[{path, duration}]` (선택) |
+
+- 사진이 한 장도 없거나 가리킨 파일이 없으면 `graph.validation_failed`로 실패합니다.
+- 색 보정처럼 **새 사진 파일을 만드는** 노드는 `core.ImageSet`으로 낼 수 없습니다. 작업 폴더는 노드가 끝나면 이름이 바뀌어 `path`로 가리킬 수 없고, 앱이 새 사진을 둘 자리를 아직 주지 않습니다. 프로젝트 폴더에 직접 쓰는 방법으로 피하지 말고, 사용자에게 이 제한을 알립니다.
+
+한 rig의 여러 센서로 찍은 사진이면 같은 폴더에 `rig.json`을 둡니다. 입력에 이 파일이 있으면 골라낸 사진에 맞춰 `frames`를 고쳐 함께 냅니다.
+
+```json
+{
+  "version": 1,
+  "kind": "dual_fisheye",
+  "image_root": "assets/rig",
+  "ref_sensor": "front",
+  "pose_accuracy": "calibrated",
+  "sensors": [
+    {
+      "id": "front",
+      "camera": {"model": "PINHOLE", "width": 1600, "height": 1600, "params": [800, 800, 800, 800]},
+      "cam_from_rig": {"rotation": [1, 0, 0, 0], "translation": [0, 0, 0]},
+      "yaw_deg": 0, "pitch_deg": 0
+    }
+  ],
+  "frames": [{"id": "000001", "images": {"front": "assets/rig/front/000001.jpg"}}]
+}
+```
+
+- 사진의 경로는 `<image_root>/<센서 id>/<이름>`이고, 한 프레임의 사진은 센서마다 이름이 같아야 합니다.
+- 목록의 사진은 모두 정확히 한 프레임에 들어가야 합니다. 사진이 없는 센서는 프레임에서 빼고, 사진이 하나도 없는 프레임은 지웁니다.
+- `ref_sensor`의 `cam_from_rig`는 단위 변환이어야 합니다. `rotation`은 `[w, x, y, z]`, `translation`은 미터이고 rig 좌표에서 센서 좌표로 가는 변환입니다.
+- `pose_accuracy`는 `exact`(계산으로 만든 가상 카메라)나 `calibrated`(측정한 값)입니다. 센서에 `lens`, 프레임에 `time`, `source`, `source_frame`을 더 적을 수 있고, 다른 필드는 오류입니다.
+
 ## 새 타입
 
 ```yaml
@@ -113,6 +180,7 @@ label: sample-cloud.types.depth_sparse
 
 - `kind`는 파일 형식이면 `format`, 분류만 나타내면 `trait`입니다. `format`에는 `storage`(`file`이나 `directory`)가 필요합니다.
 - `extends`는 이미 있는 타입에 데이터를 더할 때 씁니다. 원래 타입을 받는 노드에 그대로 이어지므로, 원래 형식을 온전히 지키고 파일만 더해야 합니다.
+- `validator: plugin:<이름>`은 `format`에만 쓸 수 있고, 이름은 소문자로 시작하는 소문자, 숫자, `_`입니다. 일반 검사는 60초, 정밀 검사는 30분 안에 끝나야 합니다. 검사 함수의 `ctx`에는 `path`, `type_id`, `version`, `deep`, `cancelled`가 있고, 오래 걸리는 검사는 `ctx.cancelled`를 확인해 일찍 끝냅니다.
 - `implements: [core.Gaussians]`는 그 특성을 받는 노드에 이어지게 합니다. 특성을 받는 노드도 형식마다 읽는 코드가 필요하므로, 앱의 노드가 새 형식을 읽지는 못합니다. 앱의 노드에 이으려면 앱이 읽는 타입으로 바꾸는 변환기를 함께 냅니다.
 
 ## 변환기

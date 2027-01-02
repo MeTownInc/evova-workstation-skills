@@ -32,7 +32,7 @@ npx skills add MeTownInc/evova-workstation-skills
 만든 플러그인은 앱의 플러그인 창에서 개발용으로 폴더를 연결해 시험합니다. Python 플러그인은 개발 의존성으로 SDK를 받아 자동 완성과 타입 검사를 씁니다.
 
 ```bash
-uv add --dev evova-workstation-plugin
+uv add --dev evova-workstation-plugin==0.1.0
 ```
 
 ## 라이선스

@@ -28,12 +28,12 @@ renderer:
 | `interface` | 쓰는 렌더러 인터페이스 버전입니다. 앱은 `1`부터 `3`까지 받습니다. 필요한 기능이 있는 가장 낮은 버전을 적습니다 |
 | `compositing` | `sorted_alpha`(기본)는 멀리서부터 알파 합성, `weighted_sum`은 정렬 없는 가중합입니다 |
 | `projection` | 2판부터. `ewa`(기본)나 `unscented`(픽셀 값을 3D 커널로 평가) |
-| `mode` | 2판부터. `raster`(기본)나 `ray_traced`. `ray_traced`는 `sorted_alpha`여야 하고 `requirements.backend`에 `ray_tracing`이 필요합니다 |
+| `mode` | 2판부터. `raster`(기본)나 `ray_traced`. `ray_traced`는 `sorted_alpha`여야 하고, `projection`을 함께 적을 수 없고, `requirements.backend`에 `ray_tracing`이 필요합니다 |
 | `shading` | 3판부터. `per_splat`(기본)이나 `per_pixel`. `per_pixel`은 `sorted_alpha`와 `raster`여야 합니다 |
 | `properties.required` | 필요한 열입니다. **적은 순서가 셰이더의 슬롯 번호**입니다 |
 | `properties.optional` | 있으면 읽는 `<prefix>0`부터 `<prefix><count-1>`까지의 열입니다. 필수 열 다음의 슬롯을 차지합니다 |
 | `globals` | splat마다가 아니라 모델에 하나인 값입니다. 필수 열 `property`의 `row`번째(0~15) splat에서 읽습니다 |
-| `params` | 사용자가 씬 요소마다 바꾸는 값입니다. `bool`, `int`, `float`이고 `label`은 번역 키입니다 |
+| `params` | 사용자가 씬 요소마다 바꾸는 값입니다. `bool`, `int`, `float`이고 `label`은 번역 키입니다. `int`와 `float`에는 `default`, `min`, `max`가 모두 필요하고, `step`은 선택입니다(기본은 `int` 1, `float` 범위의 1/100). 불리언은 셰이더에 0이나 1로 옵니다 |
 
 `source.constant(i)`의 순서는 선택 열 묶음마다 실제로 있는 열의 수, `globals`, `params`입니다. 위 예에서는 0이 `f_rest_`의 열 수, 1이 `background_weight`, 2가 `gain`입니다. 슬롯은 128개, 상수는 256개까지입니다.
 
@@ -84,6 +84,95 @@ void preprocessSampleRender(uint3 threadId: SV_DispatchThreadID)
 - 그리지 않을 splat은 `false`를 돌려줍니다. 비교는 `!(weight > 0.0)`처럼 써서 NaN도 거르게 합니다.
 - 모델 좌표의 길이를 쓰는 식(깊이에 따른 가중치 등)은 카메라 공간의 길이를 `view.worldScale`로 나눕니다. 그러지 않으면 사용자가 요소의 크기를 바꿀 때 그림이 달라집니다.
 - splat의 위치를 옮기는 렌더러는 옮긴 중심을 `projectGaussian`에 넘깁니다. 정렬도 그 위치로 합니다.
+
+### 함수 목록
+
+| 함수 | 하는 일 |
+|---|---|
+| `source.property(슬롯, index)`, `source.hasProperty(슬롯)` | 열의 값. 파일에 없는 선택 열은 0을 돌려줍니다 |
+| `source.constant(i)` | 열 묶음의 수, 전역 값, 파라미터 |
+| `projectGaussian(view, 중심, 공분산, 불투명도, result)` | 선언한 `projection`과 `mode`에 맞춰 위치와 모양을 채웁니다. 화면 밖이면 `false`입니다 |
+| `projectGaussianScaled(view, 중심, 크기, 회전, 불투명도, 차수, result)` | 위와 같고 크기와 회전을 바로 받습니다. `unscented`와 `ray_traced`에서는 커널의 차수(0~8, 2가 보통의 Gaussian)도 정합니다 |
+| `evaluateSh3(source, index, dc, 첫 슬롯, 열 수, 방향)` | 3채널 SH의 값. 끝에 최대 차수를 더 줄 수 있습니다 |
+| `evaluateSh1(source, index, dc, 첫 슬롯, 열 수, 방향)` | 1채널 SH의 값 |
+| `view.localViewDirection(중심)` | 카메라에서 splat으로 가는 방향 (모델 좌표) |
+| `worldNormal(view, normal)`, `shortestAxis(크기, 회전)`, `toViewerAt(view, 월드 위치)`, `faceTowards(normal, 방향)` | 조명 계산에 쓰는 방향들 |
+
+`f_rest_` 열은 3DGS PLY처럼 채널마다 이어진 순서(R의 계수 전부, G, B)로 읽습니다.
+
+## 3D 커널로 그리기 (`unscented`, `ray_traced`)
+
+3DGUT이나 3DGRT로 학습한 모델은 `interface: 2`로 그립니다. 픽셀 값을 화면의 타원이 아니라 3D Gaussian과 광선으로 구합니다. manifest에 `projection: unscented`나 `mode: ray_traced`를 적고, 전처리에서 `projectGaussian` 대신 `projectGaussianScaled`를 부르면 됩니다. 나머지 코드는 같습니다.
+
+```hlsl
+uint degree = min(uint(max(source.constant(CONSTANT_KERNEL_DEGREE), 0.0) + 0.5), MAX_KERNEL_DEGREE);
+if (!projectGaussianScaled(view, g.center, g.scale, g.rotation, g.opacity, degree, result))
+    return false;
+```
+
+차수는 PLY에 남지 않는 학습 설정이므로 렌더러 파라미터로 둡니다.
+
+## 씬의 조명 받기 (`interface: 3`)
+
+splat이 색 대신 재질(albedo, normal, roughness, metallic)을 가지면 앱의 라이트와 환경 맵으로 비출 수 있습니다.
+
+| `shading` | 조명을 계산하는 곳 | 구현하는 것 |
+|---|---|---|
+| `per_splat` | splat마다 전처리에서. 빠르지만 반사가 뭉툭합니다 | `ISplatRenderer`, `preprocessSplats` |
+| `per_pixel` | 재질을 픽셀로 합성한 뒤 앱이 픽셀마다 | `ISurfaceSplatRenderer`, `preprocessSurfaceSplats` |
+
+`per_pixel`은 색을 정하지 않고 표면만 냅니다. `result.color.rgb`는 조명과 상관없이 더하는 색이라 보통 0이고, `a`는 불투명도입니다. 아래 예의 필수 열은 표준 14열에서 `f_dc_0..2` 자리에 `albedo_0..2`를 두고, 뒤에 `nx, ny, nz, roughness, metallic`을 더한 것입니다.
+
+```hlsl
+import splat_preprocess;
+
+static const uint SLOT_NORMAL = STANDARD_SLOT_COUNT;
+static const uint SLOT_ROUGHNESS = STANDARD_SLOT_COUNT + 3;
+static const uint SLOT_METALLIC = STANDARD_SLOT_COUNT + 4;
+static const float SPECULAR = 0.5;   // 비금속의 반사율 배율. 0.5면 F0 = 0.04
+
+struct SampleSurface : ISurfaceSplatRenderer
+{
+    static bool preprocess(SplatSource source, uint index, SplatView view, out ProjectedSplat result, out SplatSurface surface)
+    {
+        surface = emissiveSurface();
+        StandardGaussian g = readStandardGaussian(source, index);   // g.dc에 albedo가 들어옴
+        float3x3 covariance = covarianceFromScaleRotation(g.scale, g.rotation);
+        if (!projectGaussian(view, g.center, covariance, g.opacity, result))
+            return false;
+        float3 localNormal = float3(source.property(SLOT_NORMAL, index), source.property(SLOT_NORMAL + 1, index), source.property(SLOT_NORMAL + 2, index));
+        if (!(length(localNormal) > 1e-12))
+            localNormal = shortestAxis(g.scale, g.rotation);
+        float3 position = mul(view.world, float4(g.center, 1.0)).xyz;
+        float3 toViewer = toViewerAt(view, position);
+        float3 normal = faceTowards(worldNormal(view, localNormal), toViewer);
+        surface = litSurface(g.dc, normal, source.property(SLOT_ROUGHNESS, index), source.property(SLOT_METALLIC, index), SPECULAR);
+        result.color = float4(0.0, 0.0, 0.0, g.opacity);
+        return true;
+    }
+}
+
+[shader("compute")]
+[numthreads(PREPROCESS_GROUP_SIZE, 1, 1)]
+void preprocessSampleSurface(uint3 threadId: SV_DispatchThreadID)
+{
+    preprocessSurfaceSplats<SampleSurface>(threadId);
+}
+```
+
+`per_splat`이면 같은 값으로 직접 비춘 색을 넣습니다. albedo와 `shadeScene`의 결과는 선형 값이므로 화면 색으로 바꿉니다.
+
+```hlsl
+SurfaceSample s;
+s.albedo = g.dc;
+s.normal = normal;
+s.roughness = source.property(SLOT_ROUGHNESS, index);
+s.metallic = source.property(SLOT_METALLIC, index);
+s.specular = SPECULAR;
+result.color = float4(linearToSrgb(shadeScene(s, position, toViewer)), g.opacity);
+```
+
+그림자는 아직 없습니다.
 
 ## 가중합 합성 (`weighted_sum`)
 

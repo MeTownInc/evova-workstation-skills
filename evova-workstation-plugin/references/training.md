@@ -91,6 +91,44 @@ def train(ctx: RunContext) -> dict[str, str]:
 - SDK 0.1.1부터 한 간격의 손실이 모두 NaN이나 무한대면 `report.loss`와 `report.flush`가 `train.diverged` 오류로 노드를 실패시킵니다. 손실이 정상이어도 모델 값이 깨질 수 있으니, 스냅샷, 체크포인트와 결과를 쓰기 전에 파라미터가 모두 유한한지도 확인하고 아니면 자기 오류 코드로 실패시킵니다. 깨진 모델로 끝까지 학습하면 결과가 정상으로 캐시되고 화면에는 아무것도 보이지 않습니다.
 - `report.metrics`는 `psnr`, `ssim`, `lpips` 가운데 잰 것을 받습니다. 학습 사진으로 쟀으면 `held_out=False`를 넘깁니다. 마지막으로 보낸 값이 노드 결과의 품질 지표로 남습니다. 지표 아래의 글을 바꾸려면 `note`에 자기 번역 키(`sample-train.…`)를 넘기고, 글에는 `{{views}}`와 `{{iteration}}`을 쓸 수 있습니다.
 
+## torch와 CUDA 버전 고르기
+
+`pyproject.toml`에서 torch를 CUDA 버전별 색인에 고정하고, manifest의 `requirements.cuda`에 같은 버전을 적습니다. 색인을 정하지 않으면 Windows에서는 CPU용 torch를 받게 됩니다.
+
+```toml
+[project]
+name = "sample-train"
+version = "0.1.0"
+requires-python = "==3.11.*"
+dependencies = ["torch==2.13.0"]
+
+[tool.uv]
+package = false
+environments = [
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch" }
+
+[[tool.uv.index]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+```
+
+| 색인 | `requirements.cuda` | 쓸 수 있는 GPU |
+|---|---|---|
+| `cu126` | `'12.6'` | 오래된 GPU까지 (Maxwell 이후) |
+| `cu128` | `'12.8'` | RTX 50 포함. torch 2.12부터는 이 색인에 없습니다 |
+| `cu130` | `'13.0'` | compute capability 7.5(Turing) 이후. 드라이버 580 이상이 필요합니다 |
+
+- 새 플러그인은 `cu130`을 권합니다. 여러 플러그인이 같은 torch를 쓰면 받은 파일을 함께 써서 디스크를 아낍니다.
+- 앱은 `uv.lock` 그대로 설치하고 사용자의 uv 설정을 읽지 않으므로, 색인은 꼭 `pyproject.toml`에 적습니다. `environments`를 적어야 다른 OS에서 만든 잠금 파일에 두 OS의 wheel이 모두 들어갑니다.
+- 사용자 PC에는 컴파일러가 없다고 봅니다. 설치할 때 소스에서 빌드하는 패키지(wheel이 없는 sdist, C++ 확장이 든 git 의존성)는 실패할 수 있으므로 `uv sync --no-build`로 확인합니다. git 의존성은 늘 소스에서 만들므로 이 확인에서 걸립니다. 순수 Python이면 `--no-build` 없이 설치되지만 오프라인 묶음에는 담지 못합니다.
+- 자기 폴더의 모듈은 앱이 바로 가져오므로 `package = false`로 둡니다.
+
 ## 실행할 때 CUDA 확장 컴파일하기
 
 학습기에 자기 CUDA 코드가 있으면 가장 좋은 방법은 미리 빌드한 wheel을 `uv.lock`으로 받게 하는 것입니다. 그러면 일반 설치로 쓸 수 있습니다. 개발 중이거나 연구용이면 처음 실행할 때 `torch.utils.cpp_extension.load`로 컴파일할 수 있습니다.

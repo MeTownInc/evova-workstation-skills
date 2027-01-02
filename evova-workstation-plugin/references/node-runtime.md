@@ -27,12 +27,19 @@ Python 노드의 실행 함수가 받는 `ctx`(`RunContext`)로 앱과 주고받
 | `ctx.project_dir` | 프로젝트 폴더입니다. 읽을 때만 쓰고, 여기에 직접 쓰지 않습니다 |
 | `ctx.asset_dir` | 사용자가 볼 사본을 두는 곳입니다. `asset_folder: true`를 선언했을 때만 있습니다 |
 
+## 돌려주는 값
+
+노드 함수는 출력 포트 이름에서 경로로 가는 `dict`를 돌려줍니다. 아무것도 돌려주지 않으면(`None`) 모든 포트가 `ctx.output_path(port)`에 있는 것으로 봅니다.
+
+- 선언한 출력 포트를 모두 넣고, 경로는 작업 폴더(`ctx.work_dir`) 안이어야 합니다. 아니면 `python.output_invalid`로 실패합니다.
+- `ctx.output_path(port)`의 부모 폴더는 직접 만듭니다.
+
 ## 진행
 
 `ctx.progress`는 노드 전체를 나타내는 작업입니다. 작업을 어떻게 나누는지와 마친 양만 알리면, 비율 합치기와 남은 시간 계산은 앱이 합니다. 백분율이나 남은 시간을 직접 계산하지 않습니다.
 
 - `set_total(n)`은 같은 무게의 단계 `n`개(또는 개수 `n`개)로, `set_weights([0.2, 0.8])`은 무게가 다른 단계로 나눕니다. 아무것도 부르지 않으면 끝을 모르는 작업으로 보입니다.
-- `step(키, total=...)`은 지금 단계를 하는 자식 작업을 엽니다. `with` 블록이 정상으로 끝나면 그 단계를 마칩니다. 오류로 빠져나가면 닫히지 않아, 멈춘 자리가 화면에 남습니다.
+- `step(키, total=...)`은 지금 단계를 하는 자식 작업을 엽니다. `with` 블록이 정상으로 끝나면 그 단계를 마칩니다. 오류로 빠져나가면 닫히지 않아, 멈춘 자리가 화면에 남습니다. 문장에 넣을 값은 키 다음에 `dict`로 주고(`step(키, {"name": ...})`), `total` 대신 `weights=[...]`로 나눌 수도 있습니다. `with`를 쓰지 않으면 `finish()`로 닫습니다.
 - `subtask(키)`는 닫아도 단계를 마치지 않는 자식입니다. 부모가 마친 수를 직접 세면서 지금 하는 일을 자세히 보일 때 씁니다.
 - `advance(k)`는 `k`개를 마쳤다고, `set_done(k)`는 지금까지 `k`개를 마쳤다고 알립니다. 도구가 비율만 알려 주면 `set_fraction(0~1)`을 씁니다. SDK가 보내는 횟수를 줄이므로 반복마다 불러도 됩니다.
 - 키는 플러그인 ID로 시작하는 번역 키입니다. 다른 키는 앱이 버립니다. 전체 개수를 정한 작업의 문장에는 `{{done}}`과 `{{total}}`을 쓸 수 있고, 값은 앱이 채웁니다.
@@ -45,7 +52,16 @@ Python 노드의 실행 함수가 받는 `ctx`(`RunContext`)로 앱과 주고받
 - 타입 검증기의 `ctx.invalid("<플러그인 ID>.<키>")`는 규칙이 다릅니다. `errors`를 붙이지 않고 적은 키 그대로 찾습니다.
 - 다시 하면 될 수 있는 실패(순간적인 장치 오류 등)에만 `retryable=True`를 줍니다. 앱이 설정된 횟수까지 플러그인을 다시 띄웁니다. 잘못된 입력처럼 다시 해도 같은 실패에는 쓰지 않습니다.
 - `ctx.check_cancelled()`는 취소되었으면 `CancelledError`를 냅니다. 오래 걸리는 반복마다 부르고, `except Exception`으로 삼키지 않습니다. `CancelledError`는 `NodeError`의 하위 클래스라 `except NodeError`에도 걸리므로, 잡았다면 다시 냅니다.
-- `ctx.log(문장, "warning")`은 실행 기록에 남는 개발용 줄이고 번역하지 않습니다. 사용자가 꼭 알아야 하는 것은 로그로만 남기지 않습니다.
+- `ctx.log(문장, "warning")`은 실행 기록에 남는 개발용 줄이고 번역하지 않습니다. 사용자가 꼭 알아야 하는 것은 로그로만 남기지 않습니다. `print`와 stderr의 출력도 같은 로그에 남습니다.
+- `NodeError`가 아닌 예외는 `python.plugin_exception`이 되고 traceback은 로그에만 남습니다. 예상할 수 있는 실패는 `NodeError`로 바꿉니다.
+
+### 응답 없음과 다시 시작
+
+SDK가 1초마다 살아 있다는 신호를 보냅니다. 기본 설정에서 10초 동안 신호가 없으면 앱은 플러그인이 멈춘 것으로 보고 프로세스를 다시 띄웁니다. 비정상 종료도 마찬가지이며, 5번까지 다시 한 뒤 노드가 실패합니다. 두 값은 사용자가 바꿀 수 있습니다.
+
+- 신호는 Python 스레드가 보냅니다. C, C++ 확장이 GIL을 쥔 채 오래 계산하면 일하는 중인데도 멈춘 것으로 봅니다. 직접 만드는 확장은 긴 계산 동안 GIL을 놓습니다(pybind11은 `py::gil_scoped_release`). 고칠 수 없는 라이브러리는 `subprocess`나 `multiprocessing`의 `spawn`으로 다른 프로세스에서 부릅니다.
+- 진입점 모듈을 읽는 시간은 120초까지입니다. torch처럼 무거운 모듈은 노드 함수 안에서 가져옵니다.
+- 다시 시작한 횟수는 `ctx.attempt`(처음은 0)이고, 알려 둔 체크포인트가 있으면 `ctx.resume`으로 들어옵니다. 출력 폴더에 앞 시도의 파일이 남아 있을 수 있다고 보고 씁니다.
 
 ## 예제: 단계가 둘인 노드
 
@@ -332,6 +348,7 @@ def run_mapping(options: dict[str, object], callback: object) -> None:
     """pycolmap 매핑을 부르는 자리임."""
 ```
 
+- 위젯의 내용을 비우려면 `view.clear(위젯)`을 부릅니다. 그래프의 선을 처음부터 다시 그리거나 뷰포트를 비울 때 씁니다.
 - 사용자가 누르는 단추는 뷰의 `button` 위젯과 노드의 `commands`로 만듭니다. `stop_early`가 아닌 이름은 `ctx.poll_commands()`가 받은 순서대로 돌려줍니다.
 
 ## Windows의 한글 경로
@@ -347,3 +364,66 @@ report = ctx.output_path("report")                              # Python에서 �
 - 폴더만 바꾸고 파일 이름은 바꾸지 않습니다. 앱의 사진 가져오기는 이름에 ASCII가 아닌 글자가 있는 사진을 ASCII 이름의 사본으로 넘깁니다. 노드가 직접 만드는 파일도 이런 라이브러리가 읽는다면 ASCII 이름으로 씁니다.
 - 노드가 돌려주는 출력 경로에는 쓰지 않습니다.
 - 개발 PC가 Linux나 macOS면 드러나지 않습니다. Windows에서 한글이 든 프로젝트 폴더로 한 번 실행해 확인합니다.
+
+## 앱 없이 시험하기
+
+노드 함수는 `RunContext`를 직접 만들어 pytest로 부를 수 있습니다. 앱에 보낸 알림은 `emit`에 준 함수로 들어옵니다. 아래는 위의 사진 크기 분포 노드를 시험하는 예입니다.
+
+```python
+import json
+import threading
+from pathlib import Path
+from typing import Any
+
+from evova_workstation_plugin import Artifact, RunContext
+
+from sample_cloud.histogram import histogram
+
+
+def make_context(
+    root: Path, params: dict[str, Any], inputs: dict[str, Artifact], outputs: dict[str, str]
+) -> tuple[RunContext, list[tuple[str, dict[str, Any]]]]:
+    sent: list[tuple[str, dict[str, Any]]] = []
+    work = root / "work"
+    snapshots = root / "snapshots"
+    work.mkdir()
+    snapshots.mkdir()
+    ctx = RunContext(
+        entry="test",
+        node_id="node",
+        params=params,
+        inputs=inputs,
+        outputs={port: Artifact(type_id, work / "data" / port) for port, type_id in outputs.items()},
+        work_dir=work,
+        snapshot_dir=snapshots,
+        project_dir=root,
+        resume=None,
+        attempt=0,
+        emit=lambda method, message: sent.append((method, message)),
+        cancel_event=threading.Event(),
+    )
+    return ctx, sent
+
+
+def test_histogram(tmp_path: Path) -> None:
+    photo = tmp_path / "assets" / "a.jpg"
+    photo.parent.mkdir()
+    photo.write_bytes(b"x" * 2048)
+    images = tmp_path / "images"
+    images.mkdir()
+    entry = {"path": "assets/a.jpg", "sha256": "0" * 64, "size": 2048}
+    (images / "image_set.json").write_text(json.dumps({"version": 1, "images": [entry]}), "utf-8")
+
+    ctx, sent = make_context(
+        tmp_path, {"bin_kb": 1}, {"images": Artifact("core.ImageSet", images)}, {"report": "core.File"}
+    )
+    result = histogram(ctx)
+
+    assert json.loads(Path(result["report"]).read_text("utf-8")) == [[2, 1]]
+    assert any(method == "log" for method, _ in sent)
+```
+
+- 앱은 파라미터의 기본값을 모두 채워 넘기지만, 시험에서는 준 값만 들어 있습니다.
+- 취소는 `cancel_event`를 `set()`한 뒤 부르고 `CancelledError`가 나는지 봅니다. 이어 하기는 `resume=Resume(checkpoint, iteration)`을 넘깁니다.
+- 문서 편집기는 `plugin.render_editor({"entry": "plan", "values": {}, "action": None})`, 상태 항목은 `plugin.render_status(...)`로 시험합니다.
+- YAML 선언, 번역 키, 권한은 이 방법으로 확인되지 않습니다. 앱의 플러그인 창에서 개발용으로 연결해 등록되는지 봅니다.
