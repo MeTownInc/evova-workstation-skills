@@ -83,7 +83,7 @@ outputs:
 | `core.ImageSet` | 폴더. `image_set.json`의 `images[].path`가 프로젝트 기준 상대 경로입니다. 사진이 폴더 안에 있지 않을 수 있습니다. 내는 방법은 아래 "사진 묶음을 내는 노드"에 있습니다 |
 | `core.MaskSet` | 폴더. 사진마다 `<사진 이름>.png`(8비트 회색, 255는 쓰는 곳, 0은 무시하는 곳)입니다. `a/b.jpg`의 마스크는 `a/b.jpg.png`이고, 사진 이름은 `core.ImageSet` 경로들의 공통 부모 폴더 기준입니다 |
 | `colmap.Sparse` | 폴더. COLMAP 모델 파일(`cameras`, `images`, `points3D`의 `.bin`이나 `.txt`)과 `sparse.json`입니다. 카메라, 사진, 점이 하나도 없는 모델은 검사에서 실패합니다 |
-| `core.GaussianModel` | PLY 파일 하나. 열과 값은 아래 "표준 3DGS PLY"에 있습니다 |
+| `core.GaussianModel` | PLY 파일 하나. 열 구성은 포트의 `schema`마다 다릅니다. 표준 구성은 아래 "표준 3DGS PLY"에 있습니다 |
 | `core.GaussianCompressedPly`, `core.GaussianSpz`, `core.GaussianSog`, `core.GaussianGltf`, `core.GaussianUsd` | 파일 하나 |
 | `core.Mesh` | 파일 하나 |
 | `core.File`, `core.Directory` | 형식을 정하지 않은 파일이나 폴더. 실험할 때 쓰며, 앱은 "타입 미검증 연결"로 보입니다. 저장 형태(파일이나 폴더)가 같으면 자기 타입의 출력도 이 입력에 이어집니다 |
@@ -92,7 +92,7 @@ outputs:
 
 ### 표준 3DGS PLY
 
-`schema: std3dgs`인 PLY는 `vertex` 요소에 다음 열을 둡니다. 열은 이름으로 찾으므로 순서는 상관없습니다.
+`core.GaussianModel`의 PLY가 모두 이 구성은 아닙니다. 아래는 포트에 `schema: std3dgs`를 적었을 때 지켜야 하는 구성이고, 앱의 표준 렌더러와 학습기도 이 구성을 씁니다. `vertex` 요소에 다음 열을 둡니다. 열은 이름으로 찾으므로 순서는 상관없습니다.
 
 | 열 | 값 |
 |---|---|
@@ -103,6 +103,8 @@ outputs:
 | `scale_0..2` | 축마다 표준편차의 자연로그 |
 | `rot_0..3` | 회전 quaternion `w, x, y, z`. 정규화하지 않아도 됩니다 |
 
+- 열이 다르거나, 열 이름은 같아도 값의 뜻이 다르면(로그를 씌우지 않은 크기 등) `std3dgs`로 적지 않습니다. 자기 `schema` 이름을 적고, 그 열을 읽는 [렌더러](renderer.md)를 함께 냅니다. 열의 이름과 뜻은 플러그인이 정하고 README에 적습니다.
+- 3DGS를 받는 노드는 입력에도 자기가 읽는 `schema`를 적습니다. 상대 포트가 `schema`를 밝히지 않으면 다른 구성도 이어질 수 있으므로, 필요한 열이 있는지 확인하고 없으면 빠진 열 이름을 알리는 오류를 냅니다. 모르는 열은 지우지 않고 그대로 옮깁니다.
 - 쓸 때는 `binary_little_endian`, `float`로 씁니다. 읽을 때는 big endian, ASCII, `double`, `nx`처럼 남는 열도 올 수 있습니다. 다른 도구가 만든 파일을 사용자가 이을 수 있기 때문입니다.
 - 실행 뒤의 검사는 파일이 `ply`로 시작하는지만 봅니다. 열이 빠지거나 값이 NaN인 파일도 통과하므로 노드가 직접 확인합니다. 점이 0개인 파일도 통과하지만 화면에는 아무것도 보이지 않습니다.
 - 출력 포트는 빠짐없이 돌려줘야 하므로, 고른 점만 내는 포트는 고른 점이 없을 때 점이 0개인 PLY를 냅니다. 가짜 점을 넣지 않습니다.
