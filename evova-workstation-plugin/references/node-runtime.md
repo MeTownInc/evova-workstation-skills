@@ -318,7 +318,7 @@ def train(ctx: RunContext) -> dict[str, str]:
 
 ## 만드는 중의 결과 보이기
 
-- 학습 노드는 `ctx.snapshot(path, iteration, total)`을 씁니다. PLY를 `ctx.snapshot_dir` 안에 다 쓴 뒤 알리면 미리보기의 뷰포트에 나타납니다. 다른 폴더의 파일은 무시합니다. 스냅샷은 최근 2개만 남으므로 다른 용도로 다시 읽지 않습니다.
+- 학습 노드는 `ctx.snapshot(path, iteration, total)`을 씁니다. PLY를 `ctx.snapshot_dir` 안에 다 쓴 뒤 알리면 미리보기의 뷰포트에 나타납니다. 다른 폴더의 파일은 무시합니다. 스냅샷은 최근 2개만 남으므로 다른 용도로 다시 읽지 않습니다. 학습을 마친 결과를 보낼 때 `final=True`를 주면 미리보기의 "씬에 추가"가 켜집니다. `view.set_splats`에도 같은 인자가 있습니다.
 - 그 밖의 노드는 `view = ctx.view()`의 `view.set_splats(ply)`(3DGS)나 `view.set_sparse(folder)`(COLMAP 모델 폴더)로 자기 뷰의 뷰포트에 보입니다. 파일은 `ctx.snapshot_dir`에 두고(작업 폴더의 것은 실행이 끝나면 보이지 않음), 보낸 뒤 바로 고치거나 지우지 않습니다. 반복마다가 아니라 몇 초 간격으로 보냅니다.
 - `view.images(...)`로 보내는 그림은 `ctx.snapshot_dir`에 둡니다. 작업 폴더는 노드가 끝나면 이름이 바뀌어, 그 안의 그림은 실행 뒤에 보이지 않습니다.
 - `ctx.metrics`, `view.metric`, `view.plot`은 NaN과 무한대를 보내지 않고 건너뜁니다.

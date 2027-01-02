@@ -44,6 +44,7 @@ params:
 | `cache` | 기본은 `true`입니다. 바깥에 무언가를 쓰는 노드처럼 매번 실행해야 하면 `false`로 둡니다 |
 | `preview_view` | "미리보기" 단추가 여는 뷰입니다. 없으면 출력 타입에 맞는 앱의 기본 미리보기가 열립니다 |
 | `commands` | 뷰의 단추가 보낼 수 있는 명령입니다 (이름 → `{label}`) |
+| `deprecated` | `true`면 노드 목록에 보이지 않고, 이미 저장한 그래프에서만 계속 동작합니다. 노드를 없애거나 새 ID로 바꿀 때 한동안 이렇게 남깁니다 |
 | `asset_folder`, `training_views`, `param_migrations` | 본 가이드와 [편집기와 이관 예제](editor.md)를 참고합니다 |
 
 ## 포트
@@ -318,4 +319,4 @@ widgets:
 - `scene`은 보통 적지 않습니다. 뷰포트가 있으면 자기 씬(`own`), 없으면 `none`입니다. `scene: {ref: core.edit}`는 사용자가 편집 중인 씬을 다른 카메라로 보는 뷰입니다.
 - `view.images`에 보내는 파일은 `ctx.snapshot_dir`에 다 쓴 뒤 보냅니다. 작업 폴더의 파일은 실행이 끝나면 보이지 않습니다 ([실행 중인 노드](node-runtime.md)의 "만드는 중의 결과 보이기"). 설명은 `ViewImage(path, caption)`로 붙이며 번역하지 않습니다.
 - 단추를 둔 뷰를 쓰는 노드는 그 명령을 `commands`에 모두 선언해야 합니다.
-- 3DGS 학습 노드는 새 뷰를 만들기 전에 앱의 `core.train_preview`로 충분한지 봅니다. 뷰포트, 진행, "여기서 중단", 사진 비교가 이미 있고, `loss`(선 이름도 `loss`), `splats`, `psnr`, `ssim`, `lpips` 위젯을 채우면 됩니다.
+- 3DGS 학습 노드는 새 뷰를 만들기 전에 앱의 `core.train_preview`로 충분한지 봅니다. 뷰포트, 진행, "여기서 중단", 사진 비교가 이미 있고, `loss`(선 이름도 `loss`), `splats`, `psnr`, `ssim`, `lpips` 위젯을 채우면 됩니다. 지표의 변화를 보이는 선 그래프 `psnr_history`(선 `psnr`)와 `similarity_history`(선 `ssim`, `lpips`), 지표 아래의 글 `metrics_note`도 있습니다.
